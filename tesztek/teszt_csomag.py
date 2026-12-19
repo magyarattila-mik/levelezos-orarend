@@ -102,5 +102,20 @@ class Csomag(unittest.TestCase):
         self.assertLessEqual(len(mozdult), len(M) // 3, f'túl sok alkalom mozdult: {len(mozdult)} / {len(M)} (érintett: {len(erintett)})')
 
 
+    def test_5_frissites(self):
+        """A frissítés a kiadási zipből lecseréli a programot, az adatokhoz nem nyúl, és elmenti az előző változatot."""
+        import zipfile
+        masolat = os.path.join(self.tmp, 'telepitett'); shutil.copytree(self.pkg, masolat)
+        ell = os.path.join(REPO, 'eszkozok', 'ellenoriz_frissites.py'); zp = os.path.join(self.tmp, 'helyi_optimalizalo.zip')
+        py(ell, masolat, '--elotte')
+        r = py(os.path.join(masolat, 'program', 'frissit.py'), zp)
+        self.assertIn('v0.0.1  ->  fejlesztői', r.stdout)
+        py(ell, masolat, '--utana', zp)
+        rossz = os.path.join(self.tmp, 'mas.zip')
+        with zipfile.ZipFile(rossz, 'w') as z: z.writestr('valami/egyeb.txt', 'x')
+        r = py(os.path.join(masolat, 'program', 'frissit.py'), rossz, check=False)
+        self.assertNotEqual(r.returncode, 0); self.assertIn('nem a helyi optimalizáló kiadási csomagja', r.stdout + r.stderr)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

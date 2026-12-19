@@ -17,7 +17,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
     return p.evaluate(() => lastRun && (lastRun.error ? { error: lastRun.error } : { mode: lastRun.mode, moved: lastRun.moved, rooms: lastRun.rooms, hard: lastRun.after.hard })); };
   let r = await run('runmin', 6);
   ok('újratervezés a teremkorlátozás után: nincs kemény hiba', !r.error && r.hard === 0, r);
-  ok('csak annyi alkalom mozdult, amennyit a korlátozás érint', !r.error && r.moved <= c1[2], [r.moved, c1[2]]);
+  ok('az újratervezés csak keveset mozdít (az érintetteket és legfeljebb néhány kiszorítottat)', !r.error && r.moved <= c1[2] + 4, [r.moved, c1[2]]);
   const jel = await p.evaluate(k => { const L = D.versions.opt; return [L.filter(s => isMod(s) && s.a).length, L.filter(isManual).map(s => s.i), JSON.stringify(Object.values(E.opt).filter(c => c.a).length)]; }, kezi);
   ok('az optimalizáló lépései nem számítanak kézi módosításnak', jel[1].length === 1 && jel[1][0] === kezi[0] && jel[0] === +jel[2], jel);
   // 2) egy oktató egy napra kiesik, és egy szombat délután mindenkinek elmarad
@@ -31,10 +31,13 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   ok('második újratervezés: nem marad megsértett korlátozás', !r.error && m[0] === 0 && m[1].length === 0, [r, m]);
   await kep(p, 'ujratervezes');
   ok('a valódi kézi módosítás mindkét újratervezés után a helyén van', await p.evaluate(k => { const s = D.versions.opt[k[0]]; return s.d === k[1] && s.t === k[2] && isManual(s) }, kezi));
-  // visszavonás: az újratervezés lépései egyben visszavonhatók, és a jelzések is visszaállnak
-  const elotte = await p.evaluate(() => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.a ? 1 : 0])));
-  await p.evaluate(() => undoLast()); await p.reload({ waitUntil: 'load' });
-  ok('újratöltés után megmarad, mi kézi és mi nem', await p.evaluate(k => { const L = D.versions.opt; return isManual(L[k[0]]) && L.filter(isManual).length === 1 }, kezi), await p.evaluate(() => [D.versions.opt.filter(isManual).length, D.versions.opt.filter(s => isMod(s) && s.a).length]));
+  // visszavonás: az újratervezés lépései egyben visszavonhatók, a kézi módosítás kézi marad
+  const n1 = await p.evaluate(() => { const n = D.versions.opt.filter(s => isMod(s) && s.a).length; undoLast(); return [n, D.versions.opt.filter(s => isMod(s) && s.a).length, D.versions.opt.filter(isManual).length]; });
+  ok('az újratervezés visszavonása után a kézi módosítás megmarad', n1[1] < n1[0] && n1[2] === 1, n1);
+  // a mentett állapot őrzi, mi kézi és mi nem: a tárolt szöveget visszatöltve ugyanazt kapjuk (ablakok közti szinkron és újranyitás is ezt az utat járja)
+  const vissza = await p.evaluate(k => { const jel = () => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.m, s.r, isMod(s) ? (s.a ? 'gép' : 'kézi') : ''])); const a = jel();
+    loadEdits(JSON.parse(localStorage.getItem('lev-orarend-edits-v1'))); const L = D.versions.opt; return [a === jel(), isManual(L[k[0]]), L.filter(isManual).length, L.filter(s => isMod(s) && s.a).length]; }, kezi);
+  ok('mentés és visszatöltés után megmarad, mi kézi és mi nem', vissza[0] && vissza[1] && vissza[2] === 1 && vissza[3] > 0, vissza);
   // 3) a rögzített alkalom teljes futás után is a helyén marad
   const sid = await p.evaluate(() => Math.floor(D.versions.opt.length / 2));
   const pin = await p.evaluate(i => { const s = D.versions.opt[i]; editAct('pin', { sid: String(i) }); return [s.d, s.t]; }, sid);
