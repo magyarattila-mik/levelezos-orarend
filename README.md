@@ -23,7 +23,7 @@ Három védelem van:
 | Mappa | Tartalom |
 |---|---|
 | `bongeszo/template.html` | A teljes böngészős felület egyetlen fájlban (HTML, CSS, JavaScript). Az adat a `/*DATA*/` helyőrző helyére kerül. |
-| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, nézetek. |
+| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek. |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
@@ -66,6 +66,11 @@ Egy új kemény feltételt öt helyen kell felvenni, különben a felület és a
 - Igények nézet: `E.prefs`, az alkalomlista ebből épül újra (`rebuildOpt`).
 - Böngészős optimalizáló: `makeOptimizer` (szimulált hűtés, kiszorítási láncos javítás), Web Workerben fut.
 - A mentett beállításfájl (`orarend-beallitasok.json`) viszi át a súlyokat, korlátozásokat, rögzítéseket és igényeket a helyi optimalizálóba.
+- Változások nézet (`viewChanges`): `vDiff` két alkalomlistát vet össze tartalom szerint (tárgykód + oktató + évfolyamok, nem sorszám), ebből készül a
+  hallgatói és oktatói értesítő (`vMsgCoh`, `vMsgTea`) és a Neptunban átírandó sorok listája (`vNeptun`). A viszonyítási alap az adatkészlet kiinduló
+  állapota, egy rögzített közzétett állapot (`lev-orarend-kozzetett-v1` a böngésző helyi tárolójában), vagy betöltött pillanatkép-, illetve HTML-fájl.
+- Összenyitható terem (a neve `+` jellel, például `A227+A228`): a `roomHit` függvényen át a részeivel együtt foglalt az ellenőrzésben, a szabad terem
+  keresésében, az eseti korlátozásoknál és a böngészős optimalizálóban (`rgrp`, `rocc`) is.
 
 ## A felhasználó adatainak védelme a csomagban
 
