@@ -52,11 +52,12 @@ print('HIBÁK:', len(err), err[:10])
 
 # ---------- teremkiosztás ----------
 cap = {n: c for n, c, _ in ROOMS}; typ = {n: t for n, c, t in ROOMS}
-mxcap = {t: max([c for _, c, tt in ROOMS if tt == t] or [0]) for t in 'LP'}
+RSITE = P.get('roomSite', {}); SITE0 = 'Veszprém'      # telephely: egy tárgy csak az évfolyama telephelyén kap termet
 def compat(s):
     if s['need'].startswith('S:'): return [s['need'][2:]]
-    need = min(s['size'], mxcap[s['need']])
-    return [n for n, c, t in ROOMS if t == s['need'] and c >= need]
+    here = [(n, c) for n, c, t in ROOMS if t == s['need'] and RSITE.get(n, SITE0) == s.get('site', SITE0)]
+    need = min(s['size'], max([c for _, c in here] or [0]))
+    return [n for n, c in here if c >= need]
 m = cp_model.CpModel(); xv = {}; per = collections.defaultdict(list); cost = []
 INP = [s for s in S if s['m'] == 1]
 for s in INP:

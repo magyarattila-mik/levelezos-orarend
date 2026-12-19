@@ -15,6 +15,8 @@ orarend-beallitasok*.json
 adatok/
 eredmeny/
 beallitasok/
+igenyek/
+igeny_*.json
 kimenet/
 
 # --- Előállított és helyi fájlok ---

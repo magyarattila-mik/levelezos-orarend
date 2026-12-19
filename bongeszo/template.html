@@ -788,8 +788,10 @@ function probe(s, d, t, m=s.m){
 }
 function roomFree(r, s, d, t){ return !E.cons.some(c=>c.type==='room'&&roomHit(c.who,r)&&c.d===d&&t<c.t1&&c.t0<t+s.l) && !sess().some(b=>b!==s && roomHit(b.r,r) && b.d===d && t<b.t+b.l && b.t<t+s.l); }
 function roomsFor(s){ if(!s.need) return D.rooms.map(r=>r[0]); if(s.need.startsWith('S:')) return [s.need.slice(2)];
-  const mx=Math.max(...D.rooms.filter(r=>r[2]===s.need).map(r=>r[1])), need=Math.min(s.sz||0, mx);
-  return D.rooms.filter(r=>r[2]===s.need && r[1]>=need).sort((a,b)=>(/^(I|PC)/.test(b[0])-/^(I|PC)/.test(a[0]))||a[1]-b[1]).map(r=>r[0]); }
+  // telephely: a tárgy csak az (első) évfolyama telephelyén kap termet; adat nélkül minden Veszprém
+  const st=(D.site&&s.h&&D.site[s.h[0]])||'Veszprém', here=D.rooms.filter(r=>r[2]===s.need && ((D.roomSite&&D.roomSite[r[0]])||'Veszprém')===st);
+  const mx=Math.max(0,...here.map(r=>r[1])), need=Math.min(s.sz||0, mx);
+  return here.filter(r=>r[1]>=need).sort((a,b)=>(/^(I|PC)/.test(b[0])-/^(I|PC)/.test(a[0]))||a[1]-b[1]).map(r=>r[0]); }
 function freeRoom(s, d, t){ return roomsFor(s).find(r=>roomFree(r,s,d,t)) || ''; }
 function report(s, what){ const A=analyze(s.v); const iss=A.C.filter(c=>c.ids.includes(s.i)&&c.sev==='hiba');
   toast(`${what}: ${s.s}, ${placeStr(s)}` + (iss.length?` · ${iss.length} kemény ütközés: ${iss[0].kind.toLowerCase()}`:' · nincs kemény ütközés'), iss.length?4200:2400); }

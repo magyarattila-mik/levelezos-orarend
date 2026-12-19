@@ -25,6 +25,7 @@ Három védelem van:
 | `bongeszo/template.html` | A teljes böngészős felület egyetlen fájlban (HTML, CSS, JavaScript). Az adat a `/*DATA*/` helyőrző helyére kerül. |
 | `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek. |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
+| `optimalizalo/program/igeny.py`, `igenyurlap.html` | Oktatói igénybekérés: `igeny.py urlap` a munkafüzetből egyfájlos, offline kitölthető űrlapot készít (`igenyurlap.html` a sablon, `/*URLAP*/` helyőrzővel), `igeny.py begyujt` a visszakapott `igeny_*.json` válaszokat ellenőrzi és a munkafüzet Tárgyak és Oktatók lapjára írja. A bekérés szabályai két helyen vannak, egyezniük kell: az űrlap `hibak()` függvénye és az `igeny.py` `ellenoriz()` függvénye. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
@@ -82,7 +83,7 @@ ugyanazon a néven volt a csomagban (`adatok/sessions.json`, `adatok/megoldas.js
   `template.html` kerül.
 - Ezt az `eszkozok/csomag.py` `VEDETT` listája kényszeríti ki (hibával megáll), az `eszkozok/ellenoriz_kibontas.py`
   pedig tényleges kibontással ellenőrzi a tesztekben és a kiadás előtt. Új felhasználói fájlfajta bevezetésekor
-  mindkettőt bővíteni kell.
+  mindkettőt bővíteni kell. Az oktatói igénybekérés mappája (`igenyek/`: kiküldött űrlap, válaszok, mentések) is védett.
 - A minta a `minta_futtat.bat` (`run.py --minta`) indítóval próbálható ki: az `adatok` mappához nem nyúl, az
   eredmény `eredmeny/MINTA_<időbélyeg>` mappába kerül.
 - Ha a felület minta-adatot mutat (`keszlet == "minta"`), a tetején jelzősáv áll, a lap címe `MINTA`-val kezdődik,
@@ -115,6 +116,14 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 
 Az automata tesztek kitalált adaton futnak, ezért a valódi adatokon végzett kézi próba nem hagyható ki: a valódi félév
 nagyobb és szorosabb, mint a minta.
+
+## Telephely
+
+Az évfolyamnak és a teremnek telephelye van (Veszprém, Zalaegerszeg, Nagykanizsa; a munkafüzet Évfolyamok és Termek
+lapján, üresen Veszprém). Az adatkészletben `site` (évfolyam → telephely), `roomSite` (terem → telephely), az
+alkalmakon `site` (az első évfolyam telephelye). Egy tárgy csak a saját telephelyén kap termet: ezt az `out.py`
+teremkiosztása, a `solve.py` telephelyenkénti teremkészlete, a felület `roomsFor()` függvénye és az igénybekérő űrlap teremlistája érvényesíti. Amit a modell még
+nem tud: egy oktató két telephely közötti utazása egy napon belül, és telephelyenként eltérő naptár.
 
 ## Ismert korlátok
 
