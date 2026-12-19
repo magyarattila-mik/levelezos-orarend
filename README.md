@@ -8,7 +8,7 @@ szerkesztésére, valamint helyi optimalizáló (Google OR-Tools CP-SAT), amely 
 ## Adatvédelem: mi kerülhet a repóba
 
 **Csak kód és kitalált minta-adat.** Nem kerülhet be Neptun-export, létszámlista névvel, oktatói kitöltés,
-valódi órarend (`sessions.json`, `megoldas.json`, `bea_occ.json`), Excel-, PDF- vagy zip-fájl. A valódi félévi adatok
+valódi órarend (`sessions.json`, `megoldas.json`, `bea_occ.json`, `orarend-kozzetetel.json`), Excel-, PDF- vagy zip-fájl. A valódi félévi adatok
 helye a NextCloud-mappa.
 
 Három védelem van:
@@ -25,6 +25,7 @@ Három védelem van:
 | `bongeszo/template.html` | A teljes böngészős felület egyetlen fájlban (HTML, CSS, JavaScript). Az adat a `/*DATA*/` helyőrző helyére kerül. |
 | `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, nézetek. |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
+| `optimalizalo/program/kozzetesz.py`, `kozzetesz.bat` | Közzétételi csomag egy lépésben: képzésenkénti Excel és PDF, oktatói órarend, Neptun-rögzítési lista. Forrása a böngésző „Közzétételi csomag” gombjával mentett `orarend-kozzetetel.json` vagy a legutóbbi futás. Az Excel és a PDF ugyanabból a lapmodellből (`lapmodell`) készül. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
@@ -114,4 +115,5 @@ nagyobb és szorosabb, mint a minta.
 ## Ismert korlátok
 
 - Az eredménymappák neve perc pontosságú: két, ugyanabban a percben befejezett futás ugyanabba a mappába ír.
+- A közzétételi csomag a böngészőből két lépés (mentés gombbal, majd `kozzetesz.bat`), mert a böngésző maga nem ír Excel- és PDF-fájlt; az e-learning tárgyak (alkalom nélkül) a tárgylistába nem kerülnek be, csak figyelmeztetés jelzi őket.
 - A CP-SAT megoldó nem bizonyít optimumot; hosszabb időkeret általában jobb eredményt ad.

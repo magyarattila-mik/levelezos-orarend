@@ -23,7 +23,7 @@ import argparse, glob, os, re, shutil, subprocess, sys, zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GYOKER = 'helyi_optimalizalo/'
 # Ami a felhasználóé: ilyen útvonal a csomagban nem szerepelhet (az adatok/template.html programfájl, az az egyetlen kivétel).
-VEDETT = re.compile(r'^(adatok/(?!template\.html$).+|felev_adatok\.xlsx|beallitasok/.+\.json|eredmeny/\d.*|elozo_verzio/.*|orarend-beallitasok.*\.json)$')
+VEDETT = re.compile(r'^(adatok/(?!template\.html$).+|felev_adatok\.xlsx|beallitasok/.+\.json|eredmeny/\d.*|elozo_verzio/.*|kozzetetel/.*|orarend-beallitasok.*\.json|orarend-kozzetetel.*\.json)$')
 
 
 def ellenoriz(zip_utvonal):
@@ -39,7 +39,7 @@ def main():
     a = ap.parse_args(); out = os.path.abspath(a.ki); pkg = os.path.join(out, 'helyi_optimalizalo'); minta = os.path.join(pkg, 'minta')
     if os.path.exists(pkg): shutil.rmtree(pkg)
     os.makedirs(out, exist_ok=True)
-    shutil.copytree(os.path.join(REPO, 'optimalizalo'), pkg, ignore=shutil.ignore_patterns('__pycache__', 'adatok', 'eredmeny', 'beallitasok', 'minta', 'felev_adatok.xlsx'))
+    shutil.copytree(os.path.join(REPO, 'optimalizalo'), pkg, ignore=shutil.ignore_patterns('__pycache__', 'adatok', 'eredmeny', 'beallitasok', 'kozzetetel', 'minta', 'felev_adatok.xlsx'))
     for d in ('adatok', 'beallitasok', 'eredmeny', 'minta'): os.makedirs(os.path.join(pkg, d))
     with open(os.path.join(pkg, 'VERZIO.txt'), 'w', encoding='utf-8') as f: f.write(a.verzio + '\n')
     lista = os.path.join(REPO, 'kiadasok', a.verzio + '.md')
