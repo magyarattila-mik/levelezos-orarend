@@ -1,0 +1,64 @@
+﻿LEVELEZŐS ÓRAREND – HELYI OPTIMALIZÁLÓ
+=====================================
+
+Mire való?
+  A teljes órarend-optimalizálót (Google OR-Tools CP-SAT) futtatja a saját gépeden, Claude nélkül.
+  A böngészős felület beépített keresője gyors rendrakásra való; ez a program az alaposabb megoldó.
+
+Mi kell hozzá?
+  Windows és Python 3.9 vagy újabb (https://www.python.org/downloads/, a telepítőben: "Add python.exe to PATH").
+  Az első indítás internetet igényel: a program letölti az OR-Tools és az openpyxl csomagot.
+  A csomagok a %LOCALAPPDATA%\levelezos_orarend\venv mappába kerülnek, nem ebbe a (szinkronizált) mappába.
+
+Használat
+  1. Az órarend-böngésző Beállítások nézetében állítsd be a súlyokat, vedd fel az eseti korlátozásokat,
+     rögzítsd, aminek maradnia kell, majd nyomd meg a "Beállítások mentése fájlba" gombot.
+     A fájl (orarend-beallitasok.json) maradhat a Letöltések mappában, vagy áttehető ide a beallitasok mappába.
+     A program a legfrissebbet használja. Beállításfájl nélkül az alapértékekkel számol.
+  2. Indítsd el dupla kattintással:
+       futtat.bat       teljes optimalizálás, 10 perc (a legjobb órarendet keresi a mostaniból indulva)
+       ujratervez.bat   újratervezés minimális változtatással, 3 perc
+                        (a korlátozások miatt szükséges legkevesebb alkalmat mozdítja el)
+     Más időkeret parancssorból adható meg percben, például:  futtat.bat 30
+  3. A végén megnyílik a böngésző az új órarenddel. Minden futás külön mappát kap:
+       eredmeny\ÉÉÉÉ-HH-NN_ÓÓPP\orarend-bongeszo.html            a böngészős felület az új órarenddel
+       eredmeny\...\orarendjavaslat.xlsx                        évfolyamonkénti rács, összefoglaló
+       eredmeny\...\oktatoi_orarendek_javaslat.xlsx             oktatói lapok
+       eredmeny\...\megoldas.json, sol.json, beallitasok.json   a futás adatai (visszakereshetőség)
+
+Új félév
+  1. Írd át a felev_adatok.xlsx munkafüzetet (a mostani félév adataival kitöltött minta). Lapjai:
+       Naptár      tanítási napok, hétvégénként egy péntek és egy szombat
+       Évfolyamok  évfolyam és becsült létszám (új szak vagy évfolyam is itt)
+       Termek      terem, férőhely, típus (előadó, gépterem, speciális)
+       Oktatók     monogram, név, tiltott napok
+       Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
+                   forma, terem, napigény, rögzített napok
+     Az első sorok melletti megjegyzés minden lapon leírja a formátumot.
+  2. Indítsd el a betolt.bat fájlt. Hibánál felsorolja, mit kell javítani, és semmit sem változtat.
+     Ha minden rendben, megerősítés után a régi adatkészlet és órarend az adatok\archiv mappába kerül,
+     elkészül az első órarend, és megnyílik a böngészőben.
+  3. Év közben kisebb változás (új tárgy, új oktató, új évfolyam, oktatócsere, órabontás, tárgy törlése)
+     a böngésző Igények nézetében is felvihető; a beállításfájllal a program ezt is átveszi.
+  A mostani adatkészletből bármikor új mintafüzet írható ki:
+       "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" program\felev.py sablon
+
+Tudnivalók
+  - A beállításfájl a böngészőben látott órarendet is tartalmazza, a kézi módosításokkal együtt. A teljes
+    optimalizálás innen indul, de szabadon átrendezhet: ami nem mozdulhat, azt rögzítsd a böngészőben
+    (az alkalom részletpaneljén), vagy használd az újratervezést.
+  - Ha a feltételek együtt nem teljesíthetők, a program másodszor úgy próbálkozik, hogy az oktatók
+    péntek/szombat igénye puha feltétel, és ezt a végén jelzi.
+  - A megoldó nem bizonyít optimumot: hosszabb időkeret általában jobb eredményt ad.
+  - Ha egy eredménnyel dolgoznál tovább következő futás kiindulópontjaként, a megnyitott új felületen
+    mentsd újra a beállításokat: az a fájl már az új órarendet tartalmazza.
+
+A mappa tartalma
+  futtat.bat, ujratervez.bat   indítófájlok
+  betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
+  program\                     run.py (vezérlés), felev.py (munkafüzet beolvasása), solve.py (CP-SAT modell), out.py (ellenőrzés, termek, Excel),
+                               build_html.py (a böngészős felület összeállítása)
+  adatok\                      sessions.json (alkalmak, oktatói igények, termek), megoldas.json (kiinduló órarend),
+                               bea_occ.json (az eredeti kézi órarend), template.html (a felület sablonja)
+  beallitasok\                 ide tehető a böngészőből mentett beállításfájl
+  eredmeny\                    futásonként egy mappa

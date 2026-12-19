@@ -1,0 +1,95 @@
+name: Tesztek
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: teszt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Optimalizáló és böngészős tesztek (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Adatvédelmi ellenőrzés (nincs adatfájl a repóban)
+        run: python eszkozok/adatvedelem.py
+      - name: Python-csomagok
+        run: pip install -r requirements.txt
+      - name: Helyi optimalizáló tesztjei
+        run: python -m unittest discover -s tesztek -p "teszt_*.py" -v
+      - name: Csomag és minta-órarend összeállítása
+        run: python eszkozok/csomag.py --perc 0.5
+      - name: Böngészős tesztek
+        run: |
+          npm ci
+          npm test
+        env:
+          ORAREND_KEPEK: kepek
+      - name: Csomag és képernyőképek mentése
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minta-csomag
+          path: |
+            dist/helyi_optimalizalo.zip
+            dist/orarend-bongeszo-minta.html
+            kepek/
+          if-no-files-found: warn
+
+  windows:
+    name: Indítófájlok (.bat) Windowson
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ORAREND_NEM_NYIT: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Csomag összeállítása (optimalizálás nélkül)
+        run: |
+          pip install -r requirements.txt
+          python eszkozok/csomag.py --perc 0
+      - name: futtat.bat (első indítás, saját környezet telepítése, teljes optimalizálás)
+        shell: cmd
+        run: |
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\futtat.bat 0.3 < NUL
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 1 || exit /b 1
+      - name: ujratervez.bat (minimális változtatás)
+        shell: cmd
+        run: |
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --var || exit /b 1
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\ujratervez.bat 0.2 < NUL
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 2 || exit /b 1
+      - name: betolt.bat (módosított munkafüzet betöltése)
+        shell: cmd
+        run: |
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --var --modosit || exit /b 1
+          echo i| call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\betolt.bat 0.2
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 3 --archiv || exit /b 1
+      - name: Eredmények mentése
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-eredmeny
+          path: dist/helyi_optimalizalo/eredmeny/
+          if-no-files-found: warn

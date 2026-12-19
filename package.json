@@ -1,0 +1,11 @@
+{
+  "name": "levelezos-orarend",
+  "private": true,
+  "description": "Levelezős órarend: böngészős felület és helyi optimalizáló",
+  "scripts": {
+    "test": "node bongeszo/tesztek/futtat.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

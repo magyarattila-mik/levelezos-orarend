@@ -1,0 +1,50 @@
+name: Kiadás
+
+# Új kiadás: git tag v1.2.3 && git push origin v1.2.3  (vagy kézzel indítva, a verzió megadásával)
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      verzio:
+        description: 'A kiadás címkéje (például v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  kiadas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERZIO: ${{ github.event.inputs.verzio || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Adatvédelmi ellenőrzés
+        run: python eszkozok/adatvedelem.py
+      - name: Csomag összeállítása a minta-adatkészlettel
+        run: |
+          pip install -r requirements.txt
+          python eszkozok/csomag.py --perc 2
+      - name: Tesztek a kiadandó felületen
+        run: |
+          npm ci
+          npm test
+      - name: Kiadás létrehozása
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp dist/helyi_optimalizalo.zip "dist/helyi_optimalizalo-$VERZIO.zip"
+          cp dist/orarend-bongeszo-minta.html "dist/orarend-bongeszo-minta-$VERZIO.html"
+          gh release create "$VERZIO" "dist/helyi_optimalizalo-$VERZIO.zip" "dist/orarend-bongeszo-minta-$VERZIO.html" \
+            --title "Levelezős órarend $VERZIO" --target "$GITHUB_SHA" --generate-notes \
+            --notes "A csomag kitalált minta-adatokat tartalmaz. Frissítéshez a saját mappádban a program mappát, az indítófájlokat és az adatok/template.html fájlt cseréld le; az adatok mappa többi fájlja (a valódi félév) maradjon."

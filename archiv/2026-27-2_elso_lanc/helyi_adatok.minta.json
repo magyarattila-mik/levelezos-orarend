@@ -1,0 +1,56 @@
+{
+ "_megjegyzes": "Kitalált példa a helyi_adatok.json szerkezetére. A valódi fájl nem kerül a repóba.",
+ "letszam": {
+  "Minta BSc 2": 38,
+  "Minta MSc 2": 14
+ },
+ "termek": [
+  [
+   "E1",
+   80,
+   "L"
+  ],
+  [
+   "G1",
+   40,
+   "P"
+  ],
+  [
+   "L1",
+   20,
+   "S"
+  ]
+ ],
+ "kezi_bontas": [
+  {
+   "targy": "MINTA101",
+   "mono": "MA",
+   "alkalmak": [
+    [
+     9,
+     "2030-02-02",
+     1
+    ]
+   ]
+  },
+  {
+   "targy": "Egy tárgynév eleje",
+   "mono": "PB",
+   "alkalmak": [
+    [
+     6,
+     null,
+     null
+    ],
+    [
+     6,
+     null,
+     null
+    ]
+   ]
+  }
+ ],
+ "plusz_oktatok": {
+  "MA": "Dr. Minta Aladár"
+ }
+}

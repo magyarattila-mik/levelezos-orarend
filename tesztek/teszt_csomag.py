@@ -1,0 +1,103 @@
+"""A helyi optimalizáló csomag tesztjei a kitalált minta-adatkészlettel.
+
+  python -m unittest discover -s tesztek -p "teszt_*.py" -v
+
+Egy ideiglenes mappában összeállítja a csomagot (eszkozok/csomag.py --perc 0), majd végigjárja:
+munkafüzet körbejárása, hibás munkafüzet elutasítása, teljes optimalizálás, újratervezés eseti korlátozással.
+Az ORAREND_TESZT_PERC környezeti változóval a futások időkerete állítható (percben, alapérték 0.3).
+"""
+import datetime, glob, json, os, shutil, subprocess, sys, tempfile, time, unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PERC = os.environ.get('ORAREND_TESZT_PERC', '0.3')
+ENV = dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8', ORAREND_NEM_NYIT='1')
+
+
+def jbe(*p):
+    with open(os.path.join(*p), encoding='utf-8') as f: return json.load(f)
+
+
+def bajt(*p):
+    with open(os.path.join(*p), 'rb') as f: return f.read()
+
+
+def py(*args, check=True):
+    r = subprocess.run([sys.executable, *args], capture_output=True, text=True, encoding='utf-8', errors='replace', env=ENV)
+    if check and r.returncode: raise AssertionError(f'{args}\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}')
+    return r
+
+
+class Csomag(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix='orarend_teszt_')
+        py(os.path.join(REPO, 'eszkozok', 'csomag.py'), '--perc', '0', '--ki', cls.tmp)
+        cls.pkg = os.path.join(cls.tmp, 'helyi_optimalizalo'); cls.adat = os.path.join(cls.pkg, 'adatok')
+        sys.path.insert(0, os.path.join(cls.pkg, 'program'))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def P(self): return jbe(self.adat, 'sessions.json')
+
+    def futasok(self): return sorted(d for d in glob.glob(os.path.join(self.pkg, 'eredmeny', '*')) if os.path.isdir(d))
+
+    def test_1_munkafuzet_korbejaras(self):
+        """sessions.json -> felev_adatok.xlsx -> beolvasás: ugyanazok az alkalmak."""
+        import felev
+        P = self.P(); Q, err, warn = felev.beolvas(os.path.join(self.pkg, 'felev_adatok.xlsx'))
+        self.assertEqual(err, [])
+        kulcs = ('code', 'mono', 'k', 'len', 'zh', 'fix', 'ws', 'mode', 'need', 'size', 'daypref', 'busy', 'cohs', 'typ', 'name', 'teacher')
+        sig = lambda X: sorted(json.dumps([s[k] for k in kulcs], ensure_ascii=False, sort_keys=True) for s in X['sessions'])
+        self.assertEqual(sig(P), sig(Q))
+        self.assertEqual(P['dates'], Q['dates']); self.assertEqual(P['size'], Q['size']); self.assertEqual([list(r) for r in P['rooms']], Q['rooms'])
+
+    def test_2_hibas_munkafuzet(self):
+        """Ismeretlen oktató és hibás órabontás: hibalista, az adatkészlet nem változik."""
+        from openpyxl import load_workbook
+        rossz = os.path.join(self.tmp, 'rossz.xlsx'); wb = load_workbook(os.path.join(self.pkg, 'felev_adatok.xlsx'))
+        ws = wb['Tárgyak']; ws.cell(2, 4, 'NINCS'); ws.cell(3, 6, '6+hat'); wb.save(rossz)
+        elotte = bajt(self.adat, 'sessions.json')
+        r = py(os.path.join(self.pkg, 'program', 'felev.py'), 'betolt', rossz, '--igen', check=False)
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn('ismeretlen oktató', r.stdout); self.assertIn('órabontás', r.stdout)
+        self.assertEqual(elotte, bajt(self.adat, 'sessions.json'))
+
+    def test_3_teljes_optimalizalas(self):
+        """Teljes futás: nincs kemény hiba, elkészül a HTML és a két Excel, a megoldás lesz a következő kiindulás."""
+        r = py(os.path.join(self.pkg, 'program', 'run.py'), '--mod', 'teljes', '--perc', PERC, '--nem-nyit')
+        out = self.futasok()[-1]
+        Z = jbe(out, 'osszegzes.json')
+        self.assertEqual(Z['hibak'], [], r.stdout[-2000:])
+        for f in ('orarend-bongeszo.html', 'orarendjavaslat.xlsx', 'oktatoi_orarendek_javaslat.xlsx', 'megoldas.json', 'sol.json'):
+            self.assertTrue(os.path.getsize(os.path.join(out, f)) > 1000, f)
+        with open(os.path.join(out, 'orarend-bongeszo.html'), encoding='utf-8') as f: html = f.read()
+        self.assertNotIn('/*DATA*/', html); self.assertIn('Dr. Minta Aladár', html)
+        M = jbe(self.adat, 'megoldas.json')
+        self.assertEqual(len(M), len(self.P()['sessions']))
+        type(self).elso = out
+
+    def test_4_ujratervezes_korlatozassal(self):
+        """Egy oktató egy napja kiesik: a minimális változtatású újratervezés csak keveset mozdít, és betartja a korlátozást."""
+        out = getattr(type(self), 'elso', None)
+        if not out: self.skipTest('a teljes futás nem sikerült')
+        P = self.P(); M = jbe(out, 'megoldas.json')
+        s = next(x for x in M if not x['fix']); nap = P['dates'][s['d']]
+        erintett = [x['id'] for x in M if x['mono'] == s['mono'] and x['d'] == s['d']]
+        cfg = dict(made='helyi-' + os.path.basename(out), constraints=[dict(type='tea', who=s['mono'], date=nap, t0=0, t1=12, note='teszt')], pins=[])
+        cf = os.path.join(self.tmp, 'orarend-beallitasok-teszt.json'); 
+        with open(cf, 'w', encoding='utf-8') as f: json.dump(cfg, f, ensure_ascii=False)
+        while datetime.datetime.now().strftime('%Y-%m-%d_%H%M') == os.path.basename(out): time.sleep(2)      # az eredménymappa neve perc pontosságú
+        r = py(os.path.join(self.pkg, 'program', 'run.py'), '--mod', 'ujraterv', '--perc', PERC, '--beallitas', cf, '--nem-nyit')
+        uj = self.futasok()[-1]
+        self.assertNotEqual(uj, out)
+        Z = jbe(uj, 'osszegzes.json'); self.assertEqual(Z['hibak'], [], r.stdout[-2000:])
+        N = {x['id']: x for x in jbe(uj, 'megoldas.json')}
+        self.assertFalse([x for x in N.values() if x['mono'] == s['mono'] and x['d'] == s['d']], 'az oktatónak nem maradhat órája a kiesett napon')
+        mozdult = [i for i, x in N.items() if (x['d'], x['t']) != (M[i]['d'], M[i]['t'])]
+        self.assertLessEqual(len(mozdult), max(4 * len(erintett), 8), f'túl sok alkalom mozdult: {len(mozdult)} (érintett: {len(erintett)})')
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)

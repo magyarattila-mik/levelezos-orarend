@@ -1,0 +1,40 @@
+// Eseti korlátozások, minimális változtatású újratervezés, rögzítés, két ablak összehangolása
+const { url, launch, sleep, kep, ok, vege } = require('./kozos');
+(async () => {
+  const b = await launch(); const errs = [];
+  const mk = async hash => { const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+    await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } }); await p.goto(url(hash), { waitUntil: 'load' }); return p; };
+  const p = await mk('beallitasok'); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
+  // 1) a legforgalmasabb terem egy napra kiesik
+  const c1 = await p.evaluate(() => { const L = D.versions.opt, cnt = {}; L.forEach(s => { if (s.r) { const k = s.r + '|' + s.d; cnt[k] = (cnt[k] || 0) + s.l; } }); const [k] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; const [r, d] = k.split('|');
+    S.cd = { type: 'room', who: r, d: +d, t0: 0, t1: 12 }; editAct('consadd', {}); return [k, analyze('opt').M.hard, L.filter(s => consHits(s).length).length]; });
+  ok('teremkorlátozás: az érintett alkalmak hibásak lesznek', c1[1] > 0 && c1[2] > 0, c1);
+  const run = async (act, secs) => { await p.evaluate((a, s) => { S.opt.secs = s; editAct(a, {}) }, act, secs); await sleep(500); await p.waitForFunction(() => !optRun, { timeout: secs * 1000 + 60000 });
+    return p.evaluate(() => lastRun && (lastRun.error ? { error: lastRun.error } : { mode: lastRun.mode, moved: lastRun.moved, rooms: lastRun.rooms, hard: lastRun.after.hard })); };
+  let r = await run('runmin', 6);
+  ok('újratervezés a teremkorlátozás után: nincs kemény hiba', !r.error && r.hard === 0, r);
+  ok('csak annyi alkalom mozdult, amennyit a korlátozás érint', !r.error && r.moved <= c1[2], [r.moved, c1[2]]);
+  // 2) egy oktató egy napra kiesik, és egy szombat délután mindenkinek elmarad
+  const c2 = await p.evaluate(() => { const L = D.versions.opt, s = L.find(x => !x.fx && x.l >= 4); S.cd = { type: 'tea', who: s.o, d: s.d, t0: 0, t1: 12 }; editAct('consadd', {}); S.cd = { type: 'all', who: '', d: 9, t0: 6, t1: 12 }; editAct('consadd', {});
+    return [tname(s.o), dShort(s.d), analyze('opt').M.hard, L.filter(x => consHits(x).length).length]; });
+  ok('oktatói és napi korlátozás felvéve', c2[3] > 0, c2);
+  r = await run('runmin', 8);
+  ok('második újratervezés: nem marad megsértett korlátozás', !r.error && await p.evaluate(() => D.versions.opt.filter(s => consHits(s).length).length) === 0 && await p.evaluate(() => analyze('opt').M.hard) === 0, r);
+  await kep(p, 'ujratervezes');
+  // 3) a rögzített alkalom teljes futás után is a helyén marad
+  const sid = await p.evaluate(() => Math.floor(D.versions.opt.length / 2));
+  const pin = await p.evaluate(i => { const s = D.versions.opt[i]; editAct('pin', { sid: String(i) }); return [s.d, s.t]; }, sid);
+  r = await run('runopt', 6);
+  ok('rögzített alkalom megmarad teljes futásnál', !r.error && await p.evaluate((i, k) => { const s = D.versions.opt[i]; return s.d === k[0] && s.t === k[1] }, sid, pin), r);
+  // 4) két ablak együtt mozog
+  const q = await mk('oktato'); await sleep(300);
+  const st = x => x.evaluate(() => JSON.stringify([nEdits(), E.cons.length, Object.keys(E.pins.opt).length]));
+  ok('a második ablak ugyanazt az állapotot látja', await st(q) === await st(p), await st(p));
+  await p.bringToFront(); await p.evaluate(() => { S.view = 'evfolyam'; S.edit = true; render(); }); await p.evaluate(() => document.querySelector('.chip').click()); await sleep(300);
+  const sel = await p.evaluate(() => [S.sel, D.versions.opt[S.sel].o]), sel2 = await q.evaluate(() => [S.sel, S.tea]);
+  ok('a kijelölést a másik ablak követi', sel[0] === sel2[0] && sel[1] === sel2[1], [sel, sel2]);
+  await p.evaluate(() => { const s = D.versions.opt[S.sel], ND = D.dates.length; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { moveTo(s, d, t); return; } }); await sleep(300);
+  const a1 = await p.evaluate(() => { const s = D.versions.opt[S.sel]; return [s.d, s.t] }), a2 = await q.evaluate(i => { const s = D.versions.opt[i]; return [s.d, s.t] }, sel[0]);
+  ok('a szerkesztés átmegy a másik ablakba', a1[0] === a2[0] && a1[1] === a2[1], [a1, a2]);
+  await vege(b, errs);
+})();

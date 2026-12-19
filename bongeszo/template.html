@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levelezős órarend böngésző</title>
+<meta name="claude:search" content="Interaktív órarend-böngésző a Pannon Egyetem MIK levelező tagozatának 2026/27. tavaszi félévéhez. Évfolyam-, oktatói és teremrács, hétvégi nézet, féléves hőtérkép, szűrhető alkalomlista és ütközésellenőrzés között lehet váltani, az optimalizált javaslat és az eredeti változat összevethető. Beállítások nézet eseti korlátozásokkal, minimális változtatású újratervezéssel, az optimalizáló súlyaival és böngészőben futó újraoptimalizálással, súgó és bevezető is van. Szerkesztés módban az alkalmak húzással áthelyezhetők, a szabad helyek kiemelve látszanak, az ütközések azonnal frissülnek, a módosítások menthetők. Timetable viewer, schedule browser, órarend néző.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,300;0,400;0,600;1,400&family=Raleway:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Elrendezés: felső sáv (verzió + nézetek), bal oldalt szűrők és választólista, középen a nézet, jobbról becsúszó részletek. */
+/* Pannon Egyetem arculat (2021): sötétkék, türkiz, zöld és 50/25%-os árnyalataik, fehér; piros csak figyelmeztetésre. Raleway címek, IBM Plex Serif szöveg. Egyetlen, világos téma. */
+:root{
+  color-scheme:light;
+  --blue:#285780; --blue50:#93ABBF; --blue25:#C9D5DF; --turq:#00B0B9; --turq50:#7FD7DC; --turq25:#BFEBED; --green:#B7CE95; --green50:#DBE6CA; --green25:#EDF3E4;
+  --bg:#f4f7f9; --surface:#ffffff; --surface2:#e6ecf1; --line:#C9D5DF; --ink:#1a1a1a; --muted:#56708a;
+  --accent:#285780; --accent-ink:#ffffff; --focus:#00B0B9;
+  --inp:#285780; --inp-ink:#ffffff; --onl:#BFEBED; --onl-ink:#0d3340; --onl-edge:#00B0B9; --unk:#C9D5DF; --unk-ink:#1a1a1a;
+  --bad:#b3261e; --bad-bg:#fbe9e7; --warn:#285780; --warn-bg:#C9D5DF; --ok:#285780; --ok-bg:#EDF3E4;
+  --f-ui:"Raleway","Segoe UI",system-ui,sans-serif; --f-text:"IBM Plex Serif",Georgia,serif;
+  --row:28px;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:14px;line-height:1.4;font-variant-numeric:lining-nums tabular-nums;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1,h2,h3{margin:0;text-wrap:balance}
+
+/* felső sáv */
+.top{background:#fff;color:var(--ink);display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding:6px 18px;border-bottom:3px solid var(--blue)}
+.brand{display:flex;align-items:center;gap:6px}
+.brand img{height:88px;width:auto;display:block;margin:-14px 0 -14px -14px}
+.brand b{font-size:17px;font-weight:800;color:var(--blue);line-height:1.15;border-left:1px solid var(--line);padding-left:16px}
+.brand b span{display:block;font-family:var(--f-text);font-weight:400;font-size:12.5px;color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:5px 10px;font-weight:600;font-size:12.5px;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.top .seg button{padding:6px 12px}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;margin-left:auto}
+.tabs a{color:var(--blue);text-decoration:none;font-weight:700;font-size:13.5px;padding:7px 11px;border-radius:6px}
+.tabs a:hover{background:var(--surface2)}
+.tabs a[aria-current="page"]{background:var(--blue);color:#fff}
+.tabs .cnt{font-size:11px;background:var(--bad);color:#fff;border-radius:9px;padding:0 6px;margin-left:5px;font-weight:700}
+
+.lay{flex:1;min-height:0;display:flex}
+.side{width:262px;flex:none;border-right:1px solid var(--line);background:var(--surface);overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.main{flex:1;min-width:0;overflow:auto;padding:16px 18px 40px}
+@media (max-width:860px){ .lay{flex-direction:column;overflow:auto} .side{width:auto;border-right:0;border-bottom:1px solid var(--line);overflow:visible} .main{overflow:visible} #entlist{max-height:220px} }
+
+.fl{display:flex;flex-direction:column;gap:5px}
+.fl>label,.fl>.lab{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+input[type=search]{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.pchip{border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:2px 9px;font-size:12px;font-weight:600;color:var(--muted)}
+.pchip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.link{background:none;border:0;padding:0;color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.chk{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px}
+#entlist{display:flex;flex-direction:column;gap:1px;overflow:auto;min-height:80px}
+.ent{display:flex;justify-content:space-between;gap:8px;text-align:left;border:0;background:transparent;padding:5px 8px;border-radius:6px;font-weight:500}
+.ent:hover{background:var(--surface2)}
+.ent[aria-current="true"]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.ent small{opacity:.75;white-space:nowrap}
+.ent.none{opacity:.45}
+.grp{font-size:11px;font-weight:700;color:var(--muted);padding:8px 8px 2px;text-transform:uppercase;letter-spacing:.06em}
+
+/* fejléc a nézetben */
+.vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:12px}
+.vh h1{font-size:24px;font-weight:800;color:var(--accent)}
+.vh .sub{color:var(--muted);font-family:var(--f-text);font-size:14px}
+.vh .nav{display:flex;gap:4px;margin-left:auto}
+.ibtn{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:4px 10px;font-weight:700}
+.ibtn:hover{background:var(--surface2)}
+.facts{display:flex;flex-wrap:wrap;gap:6px 8px;margin-bottom:12px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:12.5px}
+.fact b{font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);align-items:center;margin:4px 0 12px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.sw.inp{background:var(--inp)} .sw.onl{background:var(--onl);border-left:3px solid var(--onl-edge)} .sw.unk{background:var(--unk)}
+
+/* rács */
+.blk{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.blk-t{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.09em;padding:8px 12px;background:var(--surface2);color:var(--accent)}
+.blk-s{overflow-x:auto}
+.blk-g{display:flex;min-width:max-content}
+.tcol{flex:none;width:50px;position:sticky;left:0;z-index:3;background:var(--surface);border-right:1px solid var(--line)}
+.ch{height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-bottom:1px solid var(--line);font-weight:700;font-size:12.5px;padding:2px;text-align:center;line-height:1.15}
+.ch small{font-weight:500;font-size:10.5px;color:var(--muted)}
+button.ch{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent}
+button.ch:hover{background:var(--surface2)}
+.tb div{height:var(--row);font-size:10.5px;color:var(--muted);text-align:right;padding:2px 6px 0 0}
+.dcol{flex:1 0 var(--cw,90px);min-width:var(--cw,90px);border-right:1px solid var(--line)}
+.dcol:last-child{border-right:0}
+.db{position:relative;height:calc(var(--row)*12);background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--row) - 1px),var(--surface2) calc(var(--row) - 1px),var(--surface2) var(--row))}
+.dcol.today-off .db{background-color:var(--bg)}
+.gapcol{flex:none;width:22px;background:var(--surface2);border-right:1px solid var(--line);display:flex;align-items:center;justify-content:center}
+.gapcol span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:10.5px;font-weight:700;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.pill{font-size:9.5px;font-weight:800;border-radius:8px;padding:0 6px;text-transform:uppercase;letter-spacing:.04em}
+.pill.inp{background:var(--inp);color:var(--inp-ink)} .pill.onl{background:var(--onl);color:var(--onl-ink)} .pill.mix{background:var(--bad-bg);color:var(--bad)}
+.chip{position:absolute;border:0;border-radius:5px;padding:2px 4px 2px 6px;text-align:left;overflow:hidden;font-size:11px;line-height:1.2;display:flex;flex-direction:column;gap:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);transition:opacity .12s}
+.chip b{font-weight:800;font-size:11.5px;overflow-wrap:anywhere}
+.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chip.m1{background:var(--inp);color:var(--inp-ink)}
+.chip.m0{background:var(--onl);color:var(--onl-ink);box-shadow:inset 3px 0 0 var(--onl-edge)}
+.chip.mx{background:var(--unk);color:var(--unk-ink)}
+.chip.subj{background:var(--sb);color:var(--si)}
+.chip.subj.m0{box-shadow:inset 3px 0 0 var(--onl-edge),inset 0 0 0 1px rgba(0,0,0,.12)} .chip.subj.m1{box-shadow:inset 3px 0 0 #1a1a1a,inset 0 0 0 1px rgba(0,0,0,.12)}
+.chip.dim{opacity:.13}
+.chip.one{flex-direction:row;gap:5px;align-items:center;white-space:nowrap}
+.chip:hover{filter:brightness(1.08);z-index:2}
+.chip.sel{outline:2px solid var(--focus);outline-offset:1px;z-index:2}
+.zh{font-style:normal;font-size:9px;font-weight:800;background:var(--green);color:#1a1a1a;border-radius:3px;padding:0 3px;margin-left:4px;vertical-align:1px}
+.kv{font-style:normal;font-size:9px;font-weight:700;opacity:.8;margin-left:4px}
+@media (prefers-reduced-motion:reduce){ .chip,.drawer{transition:none!important} }
+
+/* táblák */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:16px}
+.card>h2{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--accent);padding:10px 14px;border-bottom:1px solid var(--line)}
+.card .pad{padding:12px 14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:5px 9px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap;background:var(--surface);position:sticky;top:0}
+th button{border:0;background:none;padding:0;font:inherit;text-transform:inherit;letter-spacing:inherit;color:inherit;font-weight:700}
+td.num,th.num{text-align:right}
+tr.row{cursor:pointer} tr.row:hover td{background:var(--surface2)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:0 6px;white-space:nowrap}
+.tag.inp{background:var(--inp);color:var(--inp-ink)} .tag.onl{background:var(--onl);color:var(--onl-ink)} .tag.unk{background:var(--unk);color:var(--unk-ink)}
+.blk{display:inline-block;min-width:26px;padding:2px 7px;margin:0 3px 3px 0;border-radius:4px;background:var(--pe-blue-25,#C9D5DF);color:#1a1a1a;font-family:'IBM Plex Serif',serif;font-size:13px;text-align:center} .blk.zhb{background:#285780;color:#fff}
+.pedit>td{background:#F4F7FA;border-left:4px solid #00B0B9;padding:14px 16px} .pe-h{margin-bottom:10px} .pe-g{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.3fr);gap:22px} @media(max-width:900px){.pe-g{grid-template-columns:1fr}}
+.pe h3{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#285780} .pe-b td,.pe-b th{padding:3px 8px 3px 0;border:0;background:none} .pe-b .nin{width:64px}
+.pe-f{display:flex;flex-wrap:wrap;gap:12px} .pe-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:#285780;font-weight:600} .pe-d{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:5px} .pe-d>span{width:62px;font-size:12.5px;color:var(--muted)}
+.dbtn{border:1px solid #93ABBF;background:#fff;border-radius:4px;padding:3px 6px;font-family:'IBM Plex Serif',serif;font-size:12.5px;cursor:pointer} .dbtn.on{background:var(--bad-bg);border-color:var(--bad);color:var(--bad);font-weight:600;text-decoration:line-through}
+.pe-id{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #C9D5DF} .tin{border:1px solid #93ABBF;border-radius:4px;padding:5px 7px;font-family:'IBM Plex Serif',serif;font-size:13.5px;width:150px;font-weight:400;color:#1a1a1a} .tin.wide{width:300px}
+.pe-c{display:flex;flex-wrap:wrap;gap:4px 10px} .pc{display:inline-flex;align-items:center;gap:4px;font-size:13px;border:1px solid #C9D5DF;border-radius:4px;padding:2px 6px;background:#fff} .pc label{display:inline-flex;gap:4px;align-items:center}
+.pe-a{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center} .ibtn.pri{background:#285780;color:#fff;border-color:#285780}
+.tgrp td{background:#EDF3E4;border-top:2px solid #B7CE95} .kpis{display:flex;flex-wrap:wrap;gap:8px} .pk{border:1px solid #C9D5DF;border-radius:6px;padding:5px 10px;font-size:13px} .pk b{font-family:'IBM Plex Serif',serif;color:#285780;font-size:16px}
+.tag.bad{background:var(--bad-bg);color:var(--bad)} .tag.warn{background:var(--warn-bg);color:var(--warn)} .tag.ok{background:var(--ok-bg);color:var(--ok)}
+
+/* áttekintés */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;border-top:4px solid var(--turq)}
+.tile .k{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.tile .v{font-size:30px;font-weight:800;color:var(--accent);line-height:1.15}
+.tile .o{font-size:12px;color:var(--muted);font-family:var(--f-text)}
+.tile .d{font-weight:700} .tile .d.good{color:var(--ok)} .tile .d.worse{color:var(--bad)}
+.hm{border-collapse:separate;border-spacing:2px;width:auto;font-size:12px}
+.hm th,.hm td{border:0;padding:0}
+.hm thead th{position:static;font-size:10px;text-align:center;padding:2px 0;letter-spacing:0;background:transparent}
+.hm thead th.wk{border-bottom:2px solid var(--line)}
+.hm th.rh{text-align:left;padding-right:10px;white-space:nowrap;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--ink);position:sticky;left:0;background:var(--surface);z-index:1}
+.hm th.rh button{font-weight:700;color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.hm td.c{width:27px;height:24px;text-align:center;border-radius:4px;font-weight:700;font-size:11px;background:var(--surface2);color:transparent}
+.hm td.c.f{cursor:pointer;color:var(--ink)}
+.hm td.c.f.hi{color:var(--inp-ink)} .hm td.c.f.hio{color:var(--onl-ink)}
+.hm td.sp{width:8px} .hm td.tot{padding:0 6px;text-align:right;color:var(--muted);white-space:nowrap}
+
+/* ellenőrzés */
+details.ck{border-bottom:1px solid var(--line)} details.ck:last-child{border-bottom:0}
+details.ck summary{padding:9px 14px;cursor:pointer;display:flex;gap:10px;align-items:center;font-weight:700}
+details.ck summary .n{margin-left:auto;font-weight:800}
+.ck ul{list-style:none;margin:0;padding:0 14px 10px 14px;display:flex;flex-direction:column;gap:3px}
+.ck li button{border:0;background:none;text-align:left;padding:3px 6px;border-radius:5px;width:100%;font-family:var(--f-text);font-size:13.5px}
+.ck li button:hover{background:var(--surface2)}
+
+/* részletek */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .18s;z-index:20;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.dh{padding:14px 16px;background:var(--blue);color:#fff;border-bottom:3px solid var(--turq);display:flex;gap:10px;align-items:flex-start}
+.dh h2{font-size:18px;font-weight:800;flex:1}
+.dh small{display:block;font-weight:500;opacity:.85;font-size:12px;margin-top:3px}
+.dh button{border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;border-radius:6px;padding:2px 9px;font-weight:700}
+.dbody{overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px;font-family:var(--f-text)}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0}
+.dl dt{font-family:var(--f-ui);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding-top:2px}
+.dl dd{margin:0}
+.occ{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.occ button{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:4px 6px;border-radius:5px;font-family:var(--f-ui);font-size:12.5px}
+.occ button:hover{background:var(--surface2)} .occ button[aria-current="true"]{background:var(--surface2);font-weight:700}
+.dbody h3{font-family:var(--f-ui);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--accent);margin-bottom:5px}
+.empty{padding:30px;text-align:center;color:var(--muted);font-family:var(--f-text)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--blue);color:#fff;padding:7px 14px;border-radius:8px;font-weight:600;z-index:30}
+.tile .v,.hm td,.hm thead th,.tb div,.ch,td.num,.fact b,.ent small,.tabs .cnt,details.ck summary .n,.occ button{font-family:var(--f-text)}
+.tile .v{font-weight:600}
+
+/* szerkesztés */
+:root{--free:#B7CE95;--soft:#7FD7DC;--hardc:#b3261e}
+.top .tbtn{border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:7px;padding:6px 12px;font-weight:700;font-size:12.5px}
+.top .tbtn[aria-pressed="true"]{background:var(--green);color:#1a1a1a;border-color:var(--green)}
+.editbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:7px 18px;background:var(--ok-bg);border-bottom:1px solid var(--line);font-size:13px}
+.editbar[hidden]{display:none}
+.editbar .hint{font-family:var(--f-text);color:var(--ink)}
+.editbar .sp{flex:1}
+.editbar .st{color:var(--muted);font-size:12px}
+.editbar .m b{font-family:var(--f-text)}
+.ibtn:disabled{opacity:.45;cursor:default}
+.chip[data-drag]{cursor:grab;touch-action:none;user-select:none}
+.chip.mod::after{content:"";position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 1.5px #1a1a1a}
+body.dragging{user-select:none;cursor:grabbing}
+body.dragging .chip{pointer-events:none;opacity:.5}
+body.dragging .chip.src{opacity:.2}
+.ov{position:absolute;inset:0;pointer-events:none;z-index:1}
+.ov i{position:absolute;left:0;right:0;height:var(--row)}
+.ov .s0{background:color-mix(in srgb,var(--free) 70%,transparent)}
+.ov .s1{background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--soft) 55%,transparent) 0 4px,transparent 4px 8px)}
+.ov .s2{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--hardc) 30%,transparent) 0 5px,transparent 5px 10px)}
+.ghost{position:absolute;left:2px;right:2px;border:2px dashed var(--blue);border-radius:5px;z-index:4;pointer-events:none;font-size:10.5px;line-height:1.2;padding:2px 4px;background:var(--surface);color:var(--ink);overflow:hidden;font-weight:600}
+.ghost.s1{border-color:var(--turq)} .ghost.s2{border-color:var(--hardc)}
+.ed{display:grid;grid-template-columns:auto 1fr;gap:7px 10px;align-items:center;font-family:var(--f-ui)}
+.ed label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.ed select{padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.sugg{display:flex;flex-wrap:wrap;gap:5px}
+.was{font-family:var(--f-text);color:var(--muted);font-size:13px}
+.arrow{color:var(--muted);padding:0 4px}
+
+/* tipográfia az arculat szerint */
+body{font-family:var(--f-text)}
+h1,h2,h3,button,label,.lab,.grp,.blk-t,.pill,.tag,.tile .k,.dl dt,.brand b,.tabs a,th,.zh,.kv,.gapcol span{font-family:var(--f-ui)}
+.chip span,.ent small,.ck li button,.occ button,select,input,.link,th.rh button{font-family:var(--f-text)}
+.ent span{font-family:var(--f-text);font-weight:500}
+.vh h1{font-weight:800}
+.drawer .dh{border-bottom-color:#fff}
+
+/* választólista és szűrők: a lista van felül, a szűrők összecsukhatók; a nézet fejlécében legördülő választó is van */
+.side{gap:12px}
+#entbox{flex:1 1 240px;min-height:210px}
+#entlist{flex:1;min-height:0}
+#entq{padding:5px 9px}
+#fbox{flex:none;border-top:1px solid var(--line);padding-top:10px}
+#fbox>summary{font-family:var(--f-ui);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--blue);cursor:pointer;padding:2px 0}
+#fbox>summary span{font-family:var(--f-text);font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)}
+.fbody{display:flex;flex-direction:column;gap:13px;padding-top:12px}
+.entsel{padding:5px 8px;border:1px solid var(--blue);border-radius:7px;background:#fff;color:var(--blue);font-weight:600;max-width:240px}
+@media (max-width:860px){ #entbox{display:none!important} .vh .nav{margin-left:0;width:100%} .entsel{flex:1;max-width:none} }
+@media (max-height:760px){ #entbox{min-height:170px} }
+/* beállítások, súgó, bevezető */
+.txt{font-family:var(--f-text);max-width:74ch;line-height:1.55}
+.txt p{margin:0 0 10px} .txt ul,.txt ol{margin:0 0 10px;padding-left:22px} .txt li{margin-bottom:4px}
+p.txt{margin:0 0 10px}
+.runrow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.runrow label{font-family:var(--f-ui);font-size:12px;font-weight:700;color:var(--muted)}
+.pbtn{border:0;background:var(--blue);color:#fff;border-radius:7px;padding:8px 16px;font-weight:700}
+.pbtn:disabled{opacity:.5;cursor:default}
+.nin{width:84px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:right}
+table.opt td{vertical-align:middle} .hlp{color:var(--muted);font-size:12.5px;max-width:62ch} .dflt{color:var(--muted)}
+.modal{position:fixed;inset:0;background:rgba(21,41,58,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.mbox{background:#fff;border-radius:12px;border-top:6px solid var(--blue);max-width:520px;width:100%;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.mbox h2{font-size:21px;font-weight:800;color:var(--blue);margin:4px 0 10px}
+.mbox p{font-family:var(--f-text);line-height:1.55;margin:0 0 18px}
+.mstep{font-family:var(--f-text);font-size:12px;color:var(--muted)}
+.mbtn{display:flex;gap:10px;align-items:center} .mbtn .sp{flex:1}
+
+/* eseti korlátozások, rögzítés */
+.blkx{position:absolute;left:0;right:0;background:repeating-linear-gradient(45deg,rgba(179,38,30,.20) 0 6px,rgba(179,38,30,.05) 6px 12px);border-top:1px dashed var(--bad);border-bottom:1px dashed var(--bad);z-index:0}
+.chip.pin{outline:2px dotted #1a1a1a;outline-offset:-3px}
+.consform{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end}
+.consform label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:3px}
+.consform select,.consform input{padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);width:100%}
+.ibtn[aria-pressed="true"]{background:var(--green);border-color:var(--green)}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img src="data:image/png;base64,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" alt="Pannon Egyetem, Műszaki Informatikai Kar" width="267" height="88"><b>Levelezős órarend<span>2026/27. tanév, tavaszi félév</span></b></div>
+  <div class="seg" id="verseg" role="group" aria-label="Változat">
+    <button data-ver="opt">Optimalizált javaslat</button><button data-ver="bea">Eredeti változat (12. 17.)</button>
+  </div>
+  <button class="tbtn" id="editbtn" aria-pressed="false">Szerkesztés</button>
+  <button class="tbtn" data-act="newwin" title="Második ablak másik monitorra: a két ablak összehangoltan működik">Új ablak</button>
+  <nav class="tabs" id="tabs" aria-label="Nézetek"></nav>
+</header>
+<div class="editbar" id="editbar" hidden></div>
+<input type="file" id="loadf" accept=".json,application/json" hidden>
+<div class="lay">
+  <aside class="side" id="side">
+    <div class="fl" id="entbox"><span class="lab" id="entlab"></span><input type="search" id="entq" placeholder="szűkítés név szerint…" aria-label="A lista szűkítése"><div id="entlist"></div></div>
+    <details id="fbox" open><summary>Szűrők <span id="fcount"></span></summary><div class="fbody">
+    <div class="fl"><label for="q">Keresés</label><input type="search" id="q" placeholder="tárgy, kód, oktató, terem…"></div>
+    <div class="fl"><span class="lab">Képzés</span><div class="chips" id="progs"></div></div>
+    <div class="fl"><span class="lab">Forma</span><div class="seg" data-f="mode"><button data-v="all">mind</button><button data-v="1">személyes</button><button data-v="0">online</button></div></div>
+    <div class="fl"><span class="lab">Tárgytípus</span><div class="seg" data-f="typ"><button data-v="all">mind</button><button data-v="K">kötelező</button><button data-v="KV">választható</button></div></div>
+    <div class="fl"><span class="lab">Nap</span><div class="seg" data-f="day"><button data-v="all">mind</button><button data-v="0">péntek</button><button data-v="1">szombat</button></div></div>
+    <label class="chk"><input type="checkbox" id="zh"> Csak ZH-alkalmak</label>
+    <div class="fl"><span class="lab">Színezés</span><div class="seg" data-f="color"><button data-v="forma">forma szerint</button><button data-v="targy">tárgy szerint</button></div></div>
+    <div><button class="link" id="reset">Szűrők törlése</button></div>
+    </div></details>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<aside class="drawer" id="drawer" aria-label="Alkalom részletei"></aside>
+<style id="hl"></style>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById('data').textContent);
+const VIEWS = [['attekintes','Áttekintés'],['evfolyam','Évfolyam'],['oktato','Oktató'],['terem','Terem'],['hetvege','Hétvége'],['lista','Lista'],['ellenorzes','Ellenőrzés'],['modositasok','Módosítások'],['igenyek','Igények'],['beallitasok','Beállítások'],['sugo','Súgó']];
+const DIMOF = {evfolyam:'coh', oktato:'tea', terem:'room'};
+const DIMNAME = {coh:'Évfolyam', tea:'Oktató', room:'Terem'};
+const DAYN = ['péntek','szombat'];
+const NW = D.dates.length/2;
+const GAPS = {'03-26':'húsvét','04-30':'május 1.'};
+const ROOMCAP = Object.fromEntries(D.rooms.map(r=>[r[0],r[1]]));
+const ROOMTYPE = {L:'előadóterem',P:'gépterem',S:'speciális labor'};
+let COHS = Object.keys(D.size).sort((a,b)=>a.localeCompare(b,'hu'));
+const SIZE0 = Object.assign({}, D.size), TEA0 = Object.assign({}, D.teachers);   // az adatkészlet eredeti évfolyamai és oktatói
+const progOf = c => c.startsWith('IT') ? 'IT' : c.replace(/ \d+$/,'');
+let PROGS = [...new Set(COHS.map(progOf))];
+function refreshEnts(){ COHS=Object.keys(D.size).sort((a,b)=>a.localeCompare(b,'hu')); PROGS=[...new Set(COHS.map(progOf))]; const el=document.getElementById('progs'); if(el) el.innerHTML=PROGS.map(p=>`<button class="pchip" data-prog="${esc(p)}" aria-pressed="${S.progs.includes(p)}">${esc(p)}</button>`).join(''); }
+for (const v in D.versions) D.versions[v].forEach((s,i)=>{ s.i=i; s.v=v; s.u=String(i); s.o0={d:s.d,t:s.t,m:s.m,r:s.r}; });
+// REQ0: a javaslat alkalmai az eredeti igényekkel (az Igények nézet szerkesztései ehhez képest tárolódnak)
+const REQ0 = D.versions.opt.map(s=>Object.assign({}, s, {b:[...s.b], h:[...s.h], o0:Object.assign({}, s.o0)}));
+
+const DEF = {view:'attekintes', ver:'opt', q:'', progs:[], mode:'all', typ:'all', day:'all', zh:false, color:'forma',
+             coh:'PI BSc 2', tea:'', room:'I1', wk:0, wkDim:'coh', hmDim:'coh', sort:'d', sortDir:1, sel:null, edit:false};
+let S = Object.assign({}, DEF);
+try { Object.assign(S, JSON.parse(localStorage.getItem('lev-orarend-v1')||'{}')); } catch(e){}
+function save(){ try{ localStorage.setItem('lev-orarend-v1', JSON.stringify(S)); }catch(e){} }
+
+const $ = id => document.getElementById(id);
+const esc = t => String(t??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const endT = i => { const [h,m]=D.slots[i].split(':').map(Number); const x=h*60+m+45; return pad(Math.floor(x/60))+':'+pad(x%60); };
+const timeOf = s => D.slots[s.t]+'–'+endT(s.t+s.l-1);
+const dShort = d => D.dates[d].slice(5).replace('-','. ')+'.';
+const dLong = d => D.dates[d].replace(/-/g,'. ')+'., '+DAYN[d%2];
+const tname = m => D.teachers[m] || m;
+const sess = () => D.versions[S.ver];
+const SHADES = [['#285780','#fff'],['#7FD7DC','#1a1a1a'],['#DBE6CA','#1a1a1a'],['#93ABBF','#1a1a1a'],['#00B0B9','#1a1a1a'],['#EDF3E4','#1a1a1a'],['#C9D5DF','#1a1a1a'],['#B7CE95','#1a1a1a'],['#BFEBED','#1a1a1a']];
+const CODES = [...new Set(Object.values(D.versions).flat().map(s=>s.c))].sort();
+const shade = code => SHADES[(CODES.indexOf(code)*4)%SHADES.length];
+const overlap = (a,b) => a.d===b.d && a.t<b.t+b.l && b.t<a.t+a.l;
+const modeName = m => m===1?'személyes':m===0?'online':'nincs megadva';
+const modeTag = s => `<span class="tag ${s.m===1?'inp':s.m===0?'onl':'unk'}">${modeName(s.m)}</span>`;
+
+/* ---------- szűrés ---------- */
+function match(s){
+  if (S.progs.length && !s.h.some(c=>S.progs.includes(progOf(c)))) return false;
+  if (S.mode!=='all' && s.m!==+S.mode) return false;
+  if (S.typ!=='all' && !Object.values(s.y).includes(S.typ)) return false;
+  if (S.day!=='all' && s.d%2!==+S.day) return false;
+  if (S.zh && !s.z) return false;
+  if (S.q){ const q=S.q.toLowerCase(); const hay=(s.n+' '+s.s+' '+s.c+' '+s.o+' '+tname(s.o)+' '+s.r+' '+s.h.join(' ')).toLowerCase();
+    if (!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
+  return true;
+}
+const filtersOn = () => S.q||S.progs.length||S.mode!=='all'||S.typ!=='all'||S.day!=='all'||S.zh;
+const inEnt = (s,dim,e) => dim==='coh' ? s.h.includes(e) : dim==='tea' ? s.o===e : s.r===e;
+function entities(dim){
+  if (dim==='coh') return COHS;
+  if (dim==='tea') return [...new Set(sess().map(s=>s.o))].sort((a,b)=>tname(a).replace(/^Dr\. /,'').localeCompare(tname(b).replace(/^Dr\. /,''),'hu'));
+  return D.rooms.map(r=>r[0]);
+}
+const entLabel = (dim,e) => dim==='tea' ? tname(e) : e;
+
+/* ---------- mutatók és ellenőrzések ---------- */
+const cache = {};
+function dayStats(list){ // nap -> {span, hours, holes, modes}
+  const by = {};
+  for (const s of list){ const o = by[s.d] || (by[s.d]={cov:new Set(),modes:new Set(),list:[]}); for(let k=0;k<s.l;k++) o.cov.add(s.t+k); if(s.m!=null) o.modes.add(s.m); o.list.push(s); }
+  for (const d in by){ const o=by[d]; const a=[...o.cov]; o.hours=a.length; o.span=Math.max(...a)-Math.min(...a)+1; o.holes=o.span-o.hours; }
+  return by;
+}
+function analyze(ver){
+  if (cache[ver]) return cache[ver];
+  const L = D.versions[ver], C = [];
+  const add = (kind,sev,text,ids) => C.push({kind,sev,text,ids});
+  const lab = s => `${s.s} [${s.o}] ${dShort(s.d)} ${timeOf(s)}`;
+  for (let i=0;i<L.length;i++){ const a=L[i];
+    if (a.b.includes(D.dates[a.d])) add('Oktató kizárt napjára esik','hiba',`${tname(a.o)}: ${a.n}, ${dLong(a.d)} ${timeOf(a)}`,[i]);
+    if (a.r && a.sz>ROOMCAP[a.r]) add('Létszám nagyobb a teremnél','figy',`${a.n} [${a.o}]: ${a.sz} fő, ${a.r} (${ROOMCAP[a.r]} fő), ${dShort(a.d)}`,[i]);
+    if (a.fx && D.dates[a.d]!==a.fx) add('Rögzített napról elmozdult','hiba',`${a.n} [${a.o}]: az oktató ${a.fx.replace(/-/g,'. ')}. napot adta meg, most ${dLong(a.d)}`,[i]);
+    for (const c of consHits(a)) add('Eseti korlátozást sért','hiba',`${a.n} [${a.o}], ${dShort(a.d)} ${timeOf(a)}: ${consLabel(c)}${c.note?' ('+c.note+')':''}`,[i]);
+    if (a.z && a.m===0) add('Online ZH (a ZH-nak személyesnek kell lennie)','hiba',`${a.n} [${a.o}], ${dLong(a.d)} ${timeOf(a)}`,[i]);
+    if ((a.p==='péntek'&&a.d%2===1)||(a.p==='szombat'&&a.d%2===0)) add('Oktatói napigény nem teljesül','figy',`${tname(a.o)}: ${a.n}, kért: ${a.p}, kapott: ${dLong(a.d)}`,[i]);
+    for (let j=i+1;j<L.length;j++){ const b=L[j]; if(!overlap(a,b)||a.c===b.c) continue;
+      if (a.o===b.o) add('Oktatóütközés','hiba',`${tname(a.o)}: ${lab(a)} és ${b.s} ${timeOf(b)}`,[i,j]);
+      if (a.r && a.r===b.r) add('Teremütközés','hiba',`${a.r}: ${lab(a)} és ${lab(b)}`,[i,j]);
+      const com=a.h.filter(c=>b.h.includes(c));
+      if (com.length){ const hard=com.filter(c=>a.y[c]==='K'&&b.y[c]==='K');
+        if (hard.length) add('Kötelező tárgyak ütköznek','hiba',`${hard.join(', ')}: ${lab(a)} és ${lab(b)}`,[i,j]);
+        else add('Választható tárgy ütközik','figy',`${com.join(', ')}: ${lab(a)} és ${lab(b)}`,[i,j]); }
+    }
+  }
+  const M = {cohDays:0, holes:0, long8:0, long10:0, teaDays:new Set(L.map(s=>s.o+'|'+s.d)).size, hours:L.reduce((x,s)=>x+s.l,0), sessions:L.length};
+  let on=0, known=0; const per={};
+  for (const c of COHS){ const list=L.filter(s=>s.h.includes(c)); const ds=dayStats(list); per[c]={ds,list};
+    for (const d in ds){ const o=ds[d]; M.cohDays++; M.holes+=o.holes; if(o.span>8) M.long8++; if(o.span>10) M.long10++;
+      if (o.modes.size>1) add('Kevert nap (online és személyes egy napon)','hiba',`${c}, ${dLong(+d)}`,o.list.map(s=>s.i));
+      if (o.span>10) add('10 tanóránál hosszabb nap','figy',`${c}, ${dLong(+d)}: ${o.span} tanóra (${D.slots[Math.min(...o.cov)]}–${endT(Math.max(...o.cov))})`,o.list.map(s=>s.i));
+      if (o.holes) add('Lyukasóra','info',`${c}, ${dLong(+d)}: ${o.holes} tanóra szünet`,o.list.map(s=>s.i));
+      if (o.modes.size){ known+=o.hours; if(o.modes.has(0)&&o.modes.size===1) on+=o.hours; } } }
+  const rows={}; for (const s of L){ if(s.row!=null) (rows[s.row]=rows[s.row]||[]).push(s); }
+  for (const r in rows){ const v=rows[r].sort((x,y)=>x.k-y.k); for(let j=1;j<v.length;j++) if(v[j].d<=v[j-1].d) add('Felborult a tárgy alkalmainak sorrendje','hiba',`${v[j].n} [${v[j].o}]: a ${j+1}. alkalom (${dShort(v[j].d)}) nem követi a ${j}. alkalmat (${dShort(v[j-1].d)})`,[v[j].i,v[j-1].i]); }
+  const tmode={}; for (const s of L){ if(s.m==null) continue; const k=s.o+'|'+s.d; (tmode[k]=tmode[k]||{0:[],1:[]})[s.m].push(s.i); }
+  for (const k in tmode){ const v=tmode[k]; if(v[0].length&&v[1].length){ const [o,d]=k.split('|'); add('Oktató kevert napja (online és személyes egy napon)','hiba',`${tname(o)}, ${dLong(+d)}`,[...v[0],...v[1]]); } }
+  M.online = known ? Math.round(100*on/known) : null;
+  M.hard = C.filter(c=>c.sev==='hiba').length; M.soft = C.filter(c=>c.sev==='figy').length;
+  return cache[ver] = {C, M, per};
+}
+
+/* ---------- rács ---------- */
+function lanes(list){ const srt=[...list].sort((a,b)=>a.t-b.t||b.l-a.l), ends=[]; const out=new Map();
+  for (const s of srt){ let k=ends.findIndex(e=>e<=s.t); if(k<0){k=ends.length;ends.push(0);} ends[k]=s.t+s.l; out.set(s,k); }
+  return {out, n:Math.max(1,ends.length)}; }
+function chipHtml(s, ctx, lane, n){
+  const lines=[`<b>${esc(s.s)}${s.z?'<i class="zh">ZH</i>':''}</b>`];
+  const where = s.m===0?'online':(s.r||'');
+  if (ctx==='coh'){ lines.push(`<span>${esc(s.o)}${where?' · '+esc(where):''}</span>`); }
+  else if (ctx==='tea'){ lines.push(`<span>${esc(s.h.join(', '))}</span>`); if(where&&s.l>2) lines.push(`<span>${esc(where)}</span>`); }
+  else { lines.push(`<span>${esc(s.o)}</span>`); if(s.l>2) lines.push(`<span>${esc(s.h.join(', '))}</span>`); }
+  const cls=['chip', s.m===1?'m1':s.m===0?'m0':'mx', S.color==='targy'?'subj':'', match(s)?'':'dim', s.l===1?'one':'', S.sel===s.i?'sel':'', isMod(s)?'mod':'', isPinned(s)?'pin':''].join(' ');
+  const tip=`${s.n} · ${tname(s.o)} · ${dLong(s.d)} ${timeOf(s)} · ${s.h.join(', ')} · ${modeName(s.m)}${s.r?' '+s.r:''}${s.z?' · ZH':''}${isMod(s)?' · módosítva (eredetileg '+placeStr(s.o0)+')':''}`;
+  return `<button class="${cls}" ${S.edit?'data-drag="1"':''} data-s="${s.i}" data-c="${esc(s.c)}" title="${esc(tip)}" style="--sb:${shade(s.c)[0]};--si:${shade(s.c)[1]};top:calc(var(--row)*${s.t} + 1px);height:calc(var(--row)*${s.l} - 2px);left:calc(${lane/n*100}% + 1px);width:calc(${100/n}% - 2px)">${lines.join('')}</button>`;
+}
+function blockHtml(title, cols, ctx, cw){
+  let h=`<section class="blk"><div class="blk-t">${title}</div><div class="blk-s"><div class="blk-g" style="--cw:${cw}px"><div class="tcol"><div class="ch"></div><div class="tb">${D.slots.map(t=>`<div>${t}</div>`).join('')}</div></div>`;
+  for (const c of cols){
+    if (c.gap){ h+=`<div class="gapcol"><span>${esc(c.gap)}</span></div>`; continue; }
+    const {out,n}=lanes(c.list);
+    const head=`${esc(c.head)}${c.pill||''}${c.sub?`<small>${esc(c.sub)}</small>`:''}`;
+    h+=`<div class="dcol">${c.act?`<button class="ch" ${c.act} title="${esc(c.tip||'')}">${head}</button>`:`<div class="ch">${head}</div>`}<div class="db" data-d="${c.d}">${(c.blk||[]).map(k=>`<div class="blkx" title="${esc(consLabel(k)+(k.note?' · '+k.note:''))}" style="top:calc(var(--row)*${k.t0});height:calc(var(--row)*${k.t1-k.t0})"></div>`).join('')}${c.list.map(s=>chipHtml(s,ctx,out.get(s),n)).join('')}</div></div>`;
+  }
+  return h+'</div></div></section>';
+}
+function legend(){ const bea=S.ver==='bea';
+  return `<div class="legend">${S.color==='targy'?'<span>A tárgyak az arculati színek árnyalatait kapják, így több tárgy is osztozhat egy árnyalaton; a bal szél jelzi a formát.</span>':''}<span><i class="sw inp"></i>személyes</span><span><i class="sw onl"></i>online</span>${bea?'<span><i class="sw unk"></i>az eredeti változat nem jelöl formát és termet</span>':''}<span><i class="zh" style="margin:0 5px 0 0">ZH</i>zárthelyi</span>${filtersOn()?'<span>A szűrőn kívüli alkalmak halványak.</span>':''}</div>`; }
+function weekCols(list, mk){ const cols=[[],[]];
+  for (let w=0;w<NW;w++){ const fri=D.dates[2*w];
+    if (w>0){ const gap=(new Date(fri)-new Date(D.dates[2*w-2]))/864e5; if(gap>7){ const g=new Date(new Date(fri)-7*864e5).toISOString().slice(5,10); for(const b of [0,1]) cols[b].push({gap:GAPS[g]||'szünet'}); } }
+    for (const b of [0,1]){ const d=2*w+b; cols[b].push(mk(d, list.filter(s=>s.d===d), w)); } }
+  return cols; }
+function courseTable(list, dim, e){
+  const g=new Map(); for(const s of list){ const k=s.c+'|'+s.o; (g.get(k)||g.set(k,[]).get(k)).push(s); }
+  const rows=[...g.values()].sort((a,b)=>a[0].n.localeCompare(b[0].n,'hu'));
+  return `<section class="card"><h2>Tárgyak</h2><div class="scroll"><table><thead><tr><th>Rövid</th><th>Tárgy</th><th>Kód</th><th>Oktató</th>${dim==='coh'?'<th>Típus</th>':'<th>Évfolyamok</th>'}<th class="num">Tanóra</th><th class="num">Alkalom</th><th>Forma, terem</th></tr></thead><tbody>${rows.map(v=>{const s=v[0];
+    const rooms=[...new Set(v.filter(x=>x.r).map(x=>x.r))].sort(); const forma=[...(v.some(x=>x.m===0)?['online']:[]),...rooms].join(', ')||'–';
+    return `<tr class="row" data-s="${s.i}"><td><b>${esc(s.s)}</b></td><td>${esc(s.n)}</td><td>${esc(s.c)}</td><td>${esc(tname(s.o))}</td><td>${dim==='coh'?(s.y[e]==='K'?'kötelező':'választható'):esc(s.h.join(', '))}</td><td class="num">${v.reduce((x,y)=>x+y.l,0)}</td><td class="num">${v.length}</td><td>${esc(forma)}</td></tr>`;}).join('')}</tbody></table></div></section>`;
+}
+function viewGrid(dim){
+  const ents=entities(dim); if(!ents.includes(S[dim])) S[dim]=ents[0];
+  const e=S[dim], list=sess().filter(s=>inEnt(s,dim,e)), ds=dayStats(list), days=Object.keys(ds).length;
+  const hours=list.reduce((x,s)=>x+s.l,0);
+  const facts=[`<b>${hours}</b> tanóra`, `<b>${days}</b> tanítási nap`];
+  let sub='';
+  if (dim==='coh'){ const inp=Object.values(ds).filter(o=>o.modes.has(1)).length, on=Object.values(ds).filter(o=>o.modes.has(0)&&o.modes.size===1);
+    sub=`becsült létszám: ${D.size[e]} fő`;
+    if (S.ver==='opt') facts.push(`<b>${inp}</b> személyes nap`, `<b>${Math.round(100*on.reduce((x,o)=>x+o.hours,0)/Math.max(1,Object.values(ds).reduce((x,o)=>x+o.hours,0)))}%</b> online`);
+    facts.push(`<b>${Object.values(ds).reduce((x,o)=>x+o.holes,0)}</b> lyukasóra`, `leghosszabb nap <b>${Math.max(0,...Object.values(ds).map(o=>o.span))}</b> tanóra`, `<b>${Object.values(ds).filter(o=>o.span>8).length}</b> nap hosszabb 8 tanóránál`);
+  } else if (dim==='tea'){ sub=`monogram: ${e}`; const b=[...new Set(list.flatMap(s=>s.b))].sort(); if(b.length) facts.push(`kizárt napok: <b>${b.map(x=>x.slice(5).replace('-','. ')+'.').join(', ')}</b>`);
+    facts.push(`<b>${new Set(list.map(s=>s.c)).size}</b> tárgy`);
+  } else { const r=D.rooms.find(r=>r[0]===e); sub=`${ROOMTYPE[r[2]]}, ${r[1]} férőhely`; facts.push(`kihasználtság <b>${Math.round(100*hours/(D.dates.length*12))}%</b>`); }
+  const cols=weekCols(list,(d,l,w)=>{ const o=ds[d]; let pill='';
+    if (dim==='coh'&&o&&o.modes.size) pill=o.modes.size>1?'<span class="pill mix">kevert</span>':o.modes.has(1)?'<span class="pill inp">személyes</span>':'<span class="pill onl">online</span>';
+    return {d, blk:E.cons.filter(c=>c.d===d&&(c.type==='all'||(c.type===dim&&c.who===e))), head:dShort(d), sub:(w===0&&!pill?'reg. hét':''), pill, list:l, act:`data-wk="${w}"`, tip:'A hétvége megnyitása'}; });
+  const idx=ents.indexOf(e);
+  let lastP='', opts=''; for (const x of ents){ if(dim==='coh'&&progOf(x)!==lastP){ opts+=(lastP?'</optgroup>':'')+`<optgroup label="${esc(progOf(x))}">`; lastP=progOf(x); } opts+=`<option value="${esc(x)}" ${x===e?'selected':''}>${esc(entLabel(dim,x))}${dim==='room'?' ('+ROOMCAP[x]+' fő)':''}</option>`; } if(lastP) opts+='</optgroup>';
+  return `<div class="vh"><h1>${esc(entLabel(dim,e))}</h1><span class="sub">${esc(sub)}</span><div class="nav"><select class="entsel" id="entsel" data-entsel aria-label="${DIMNAME[dim]} választása">${opts}</select><button class="ibtn" data-ent="${esc(ents[(idx-1+ents.length)%ents.length])}" aria-label="Előző">‹</button><button class="ibtn" data-ent="${esc(ents[(idx+1)%ents.length])}" aria-label="Következő">›</button></div></div>
+  <div class="facts">${facts.map(f=>`<span class="fact">${f}</span>`).join('')}</div>${legend()}
+  ${list.length?blockHtml('Péntek',cols[0],dim,80)+blockHtml('Szombat',cols[1],dim,80)+courseTable(list,dim,e):`<div class="card empty">${S.ver==='bea'&&dim==='room'?'Az eredeti változatban még nincs teremkiosztás. Váltson az optimalizált javaslatra.':'Ebben a változatban nincs ide tartozó alkalom.'}</div>`}`;
+}
+
+/* ---------- hétvége ---------- */
+function viewWeekend(){
+  const w=Math.min(NW-1,Math.max(0,S.wk)), dim=S.wkDim, L=sess();
+  let ents=entities(dim);
+  if (dim==='coh'&&S.progs.length) ents=ents.filter(c=>S.progs.includes(progOf(c)));
+  const wl=L.filter(s=>s.d>>1===w);
+  if (dim!=='coh') ents=ents.filter(e=>wl.some(s=>inEnt(s,dim,e)));
+  const blocks=[0,1].map(b=>{ const d=2*w+b; const cols=ents.map(e=>{ const l=wl.filter(s=>s.d===d&&inEnt(s,dim,e)); let pill='';
+      if(dim==='coh'){ const m=new Set(l.filter(s=>s.m!=null).map(s=>s.m)); pill=m.size>1?'<span class="pill mix">kevert</span>':m.has(1)?'<span class="pill inp">személyes</span>':m.has(0)?'<span class="pill onl">online</span>':''; }
+      return {d, blk:E.cons.filter(c=>c.d===d&&(c.type==='all'||(c.type===dim&&c.who===e))), head:e, sub:dim==='room'?ROOMCAP[e]+' fő':dim==='tea'?'':'', pill, list:l, act:`data-go="${dim}" data-ent="${esc(e)}"`, tip:entLabel(dim,e)+' féléves órarendje'}; });
+    return blockHtml(`${DAYN[b]} · ${D.dates[2*w+b].replace(/-/g,'. ')}.`, cols, dim==='coh'?'coh':dim==='tea'?'tea':'room', dim==='tea'?74:96); });
+  const picker=Array.from({length:NW},(_,k)=>`<button class="pchip" data-wk="${k}" aria-pressed="${k===w}">${dShort(2*k).slice(0,-1)}–${D.dates[2*k+1].slice(8)}.</button>`).join('');
+  return `<div class="vh"><h1>${w+1}. hétvége</h1><span class="sub">${D.dates[2*w].replace(/-/g,'. ')}. – ${D.dates[2*w+1].replace(/-/g,'. ')}.${w===0?' (regisztrációs hét)':''} · ${wl.length} alkalom, ${wl.reduce((x,s)=>x+s.l,0)} tanóra</span>
+    <div class="nav"><button class="ibtn" data-wk="${(w-1+NW)%NW}" aria-label="Előző hétvége">‹</button><button class="ibtn" data-wk="${(w+1)%NW}" aria-label="Következő hétvége">›</button></div></div>
+  <div class="chips" style="margin-bottom:10px">${picker}</div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span class="seg" data-f="wkDim"><button data-v="coh">évfolyamok</button><button data-v="tea">oktatók</button><button data-v="room">termek</button></span></div>
+  ${legend()}${ents.length?blocks.join(''):`<div class="card empty">${dim==='room'&&S.ver==='bea'?'Az eredeti változatban még nincs teremkiosztás.':'Ezen a hétvégén nincs megjeleníthető alkalom.'}</div>`}`;
+}
+
+/* ---------- áttekintés ---------- */
+function tile(k, cur, oth, lowerBetter=true, unit=''){
+  let cmp='';
+  if (oth!=null && cur!=null){ const d=cur-oth; const good=lowerBetter?d<0:d>0; const otherName=S.ver==='opt'?'eredeti':'javaslat';
+    cmp=`${otherName}: ${oth}${unit}${d?` · <span class="d ${good?'good':'worse'}">${d>0?'+':'−'}${Math.abs(d)}${unit}</span>`:''}`; }
+  return `<div class="tile"><div class="k">${k}</div><div class="v">${cur==null?'–':cur+unit}</div><div class="o">${cmp||'&nbsp;'}</div></div>`;
+}
+function viewOverview(){
+  const A=analyze(S.ver), O=analyze(S.ver==='opt'?'bea':'opt'), M=A.M, N=O.M, dim=S.hmDim, L=sess().filter(match);
+  const ents=entities(dim).filter(e=>dim==='coh'?(!S.progs.length||S.progs.includes(progOf(e))):true);
+  let head1='<tr><th></th>', head2='<tr><th></th>';
+  for (let w=0;w<NW;w++){ head1+=`<th class="wk" colspan="2">${dShort(2*w).slice(0,-1)}</th><th></th>`; head2+='<th>P</th><th>Szo</th><th></th>'; }
+  head1+='<th>nap</th><th>óra</th></tr>'; head2+='<th></th><th></th></tr>';
+  let body='';
+  for (const e of ents){ const list=L.filter(s=>inEnt(s,dim,e)); if(!list.length&&(dim!=='coh')) continue; const ds=dayStats(list);
+    body+=`<tr><th class="rh"><button data-go="${dim}" data-ent="${esc(e)}">${esc(entLabel(dim,e))}</button></th>`;
+    for (let d=0;d<D.dates.length;d++){ const o=ds[d];
+      if(!o) body+='<td class="c">·</td>'; else { const inp=o.list.filter(s=>s.m===1).length, onl=o.list.filter(s=>s.m===0).length; const col=inp>=onl&&inp?'--inp':onl?'--onl':'--unk'; const pct=Math.round(25+75*Math.min(1,o.hours/12));
+        body+=`<td class="c f ${col==='--inp'&&pct>55?'hi':col==='--onl'?'hio':''}" style="background:color-mix(in srgb,var(${col}) ${pct}%,var(--surface))" data-go="${dim}" data-ent="${esc(e)}" title="${esc(entLabel(dim,e))}, ${dLong(d)}: ${o.hours} tanóra${o.holes?', '+o.holes+' lyukasóra':''}">${o.hours}</td>`; }
+      if (d%2) body+='<td class="sp"></td>'; }
+    body+=`<td class="tot">${Object.keys(ds).length}</td><td class="tot">${list.reduce((x,s)=>x+s.l,0)}</td></tr>`; }
+  return `<div class="vh"><h1>${S.ver==='opt'?'Optimalizált javaslat':'Eredeti változat'}</h1><span class="sub">${M.sessions} alkalom, ${M.hours} tanóra, ${COHS.length} évfolyam, ${entities('tea').length} oktató, ${NW} hétvége</span></div>
+  <div class="tiles">${tile('Kemény ütközés',M.hard,N.hard)}${tile('Évfolyam-nap',M.cohDays,N.cohDays)}${tile('Oktatói nap',M.teaDays,N.teaDays)}${tile('Lyukasóra',M.holes,N.holes)}${tile('8 tanóránál hosszabb nap',M.long8,N.long8)}${tile('10 tanóránál hosszabb nap',M.long10,N.long10)}${tile('Online arány',M.online,null,false,'%')}</div>
+  <section class="card"><h2>Féléves terhelés</h2><div class="pad">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="seg" data-f="hmDim"><button data-v="coh">évfolyamok</button><button data-v="tea">oktatók</button><button data-v="room">termek</button></span>
+    <span style="color:var(--muted);font-size:12.5px">A cellában az aznapi tanórák száma áll${filtersOn()?' (a szűrőknek megfelelő alkalmakból)':''}. Kattintásra megnyílik a féléves órarend.</span></div>
+    ${legend()}<div class="scroll">${body?`<table class="hm"><thead>${head1}${head2}</thead><tbody>${body}</tbody></table>`:'<div class="empty">Nincs megjeleníthető adat ebben a bontásban.</div>'}</div></div></section>`;
+}
+
+/* ---------- lista ---------- */
+const LCOLS=[['d','Dátum'],['t','Idő'],['l','Óra',1],['n','Tárgy'],['o','Oktató'],['h','Évfolyamok'],['m','Forma'],['r','Terem'],['sz','Létszám',1]];
+function listRows(){ const key=S.sort, dir=S.sortDir; const val=s=>key==='o'?tname(s.o):key==='h'?s.h.join(','):key==='d'?s.d*100+s.t:s[key]??-1;
+  return sess().filter(match).sort((a,b)=>{ const x=val(a), y=val(b); return (typeof x==='string'?x.localeCompare(y,'hu'):x-y)*dir || (a.d-b.d)||(a.t-b.t); }); }
+function viewList(){ const rows=listRows();
+  return `<div class="vh"><h1>Alkalmak</h1><span class="sub">${rows.length} alkalom, ${rows.reduce((x,s)=>x+s.l,0)} tanóra${filtersOn()?' a szűrők szerint':''}</span><div class="nav"><button class="ibtn" id="copy">Másolás táblázatként</button></div></div>
+  <section class="card"><div class="scroll"><table id="list"><thead><tr>${LCOLS.map(([k,l,n])=>`<th class="${n?'num':''}"><button data-sort="${k}">${l}${S.sort===k?(S.sortDir>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>${rows.map(s=>`<tr class="row" data-s="${s.i}"><td style="white-space:nowrap">${dShort(s.d)} ${DAYN[s.d%2].slice(0,2)}</td><td style="white-space:nowrap">${timeOf(s)}</td><td class="num">${s.l}</td><td><b>${esc(s.n)}</b>${s.z?'<i class="zh">ZH</i>':''}</td><td>${esc(tname(s.o))}</td><td>${esc(s.h.join(', '))}</td><td>${modeTag(s)}</td><td>${esc(s.r)}</td><td class="num">${s.sz??''}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nincs a szűrőknek megfelelő alkalom.</td></tr>'}</tbody></table></div></section>`;
+}
+const exportRows = () => listRows().map(s=>({'Dátum':D.dates[s.d],'Nap':DAYN[s.d%2],'Kezdés':D.slots[s.t],'Vége':endT(s.t+s.l-1),'Tanóra':String(s.l),'Tárgy':s.n,'Kód':s.c,'Oktató':tname(s.o),'Évfolyamok':s.h.join(', '),'Forma':modeName(s.m),'Terem':s.r,'Létszám':String(s.sz??''),'ZH':s.z?'ZH':''}));
+
+/* ---------- oktatói igények ---------- */
+// Tárgysoronként (egy tárgy egy oktatóval) összegzi, amit az oktató a kitöltésben megadott, és azt, hogy a javaslat teljesíti-e.
+function prefRows(){ const L=D.versions.opt, by=new Map(); for (const s of L){ (by.get(s.row)||by.set(s.row,[]).get(s.row)).push(s); }
+  const out=[]; for (const v of by.values()){ v.sort((a,b)=>a.k-b.k); const f=v[0], plain=v.filter(x=>!x.z), rm=plain.length?plain[0].rm:1;
+    const bad=[]; for (const x of v){ if(x.b.includes(D.dates[x.d])) bad.push(`${dShort(x.d)} tiltott nap`); if(x.fx&&x.fx!==D.dates[x.d]) bad.push(`${dShort(x.d)} nem a rögzített nap`);
+      if((x.p==='péntek'&&x.d%2)||(x.p==='szombat'&&!(x.d%2))) bad.push(`${dShort(x.d)} nem ${x.p}`); if(x.rm!=null&&x.m!==x.rm) bad.push(`${dShort(x.d)} nem ${modeName(x.rm)}`); }
+    out.push({f, v, rm, bad, row:f.row, ed:!!E.prefs[f.row], hrs:v.reduce((a,x)=>a+x.l,0), fix:v.filter(x=>x.fx).map(x=>x.fx), hit:!filtersOn()||v.some(match)}); }
+  return out.filter(r=>r.hit).sort((a,b)=>tname(a.f.o).localeCompare(tname(b.f.o),'hu')||a.f.n.localeCompare(b.f.n,'hu')); }
+const NEEDN = n => !n?'nincs megadva':n==='L'?'előadóterem':n==='P'?'gépterem':n.startsWith('S:')?n.slice(2)+' (kért terem)':n;
+const dHu = iso => iso.slice(5).replace('-','. ')+'.';
+function viewPrefs(){ const R=prefRows(), teas=new Set(R.map(r=>r.f.o)), nb=R.filter(r=>r.bad.length).length;
+  const cnt=(f)=>R.filter(f).length; let last=null;
+  const body=R.map(r=>{ const f=r.f, head=f.o!==last; last=f.o; const n=R.filter(x=>x.f.o===f.o).length;
+    if(PD&&String(PD.row)===String(r.row)) return (head?`<tr class="tgrp"><td colspan="9"><b>${esc(tname(f.o))}</b></td></tr>`:'')+prefEditor(r);
+    return `${head?`<tr class="tgrp"><td colspan="9"><b>${esc(tname(f.o))}</b> <span class="hlp" style="display:inline">${esc(f.o)} · ${n} tárgy · ${R.filter(x=>x.f.o===f.o).reduce((a,x)=>a+x.hrs,0)} tanóra</span></td></tr>`:''}
+    <tr class="row" data-s="${f.i}"><td><b>${esc(f.n)}</b>${f.newRow?' <span class="tag ok">új tárgy</span>':r.ed?' <span class="tag warn">módosított igény</span>':''}<div class="hlp">${esc(f.c)} · ${esc(f.h.join(', '))}</div></td>
+      <td style="white-space:nowrap">${r.v.map(x=>`<span class="blk${x.z?' zhb':''}" title="${dShort(x.d)} ${timeOf(x)}">${x.l}${x.z?' ZH':''}</span>`).join('')}<div class="hlp">${r.hrs} tanóra, ${r.v.length} alkalom</div></td>
+      <td>${r.rm===1?'személyes':r.rm===0?'online':'<span class="hlp">mindegy</span>'}</td><td>${esc(NEEDN(f.need))}</td>
+      <td>${f.p==='péntek'||f.p==='szombat'?esc(f.p):'<span class="hlp">bármelyik</span>'}</td>
+      <td>${f.b.length?f.b.map(dHu).join(', '):'<span class="hlp">–</span>'}</td><td>${r.fix.length?r.fix.map(dHu).join(', '):'<span class="hlp">–</span>'}</td>
+      <td>${r.bad.length?`<span class="tag bad" title="${esc(r.bad.join('; '))}">${r.bad.length} eltérés</span><div class="hlp">${esc(r.bad.slice(0,2).join('; '))}${r.bad.length>2?'…':''}</div>`:'<span class="tag ok">teljesül</span>'}</td>
+      <td class="num"><button class="ibtn" data-act="pedit" data-row="${esc(r.row)}">Szerkesztés</button></td></tr>`; }).join('');
+  const notes=D.notes.filter(n=>!S.q||n.join(' ').toLowerCase().includes(S.q.toLowerCase()));
+  const dels=Object.entries(E.prefs).filter(([,p])=>p.del).map(([row])=>{ const f=REQ0.find(x=>String(x.row)===String(row)); return `<tr><td><b>${esc(f.n)}</b><div class="hlp">${esc(f.c)} · ${esc(f.h.join(', '))}</div></td><td>${esc(tname(f.o))}</td><td class="num"><button class="ibtn" data-act="preset" data-row="${esc(row)}">Visszaállítás</button></td></tr>`; }).join('');
+  const newEd=PD&&PD.nw&&!R.some(r=>String(r.row)===String(PD.row))?`<section class="card"><div class="scroll"><table><tbody>${prefEditor(null)}</tbody></table></div></section>`:'';
+  return `<div class="vh"><h1>Oktatói igények</h1><span class="sub">${teas.size} oktató, ${R.length} tárgy${filtersOn()?' a szűrők szerint':''}</span><div class="nav"><button class="ibtn pri" data-act="pnew">+ Új tárgy</button></div></div>${newEd}
+  <section class="card"><div class="pad txt"><p style="margin:0">Itt látszik, mit adtak meg az oktatók a kitöltésben: az órabontást (hány alkalom, hány tanóra, melyik a ZH), a kért formát és termet, a napigényt, a tiltott és a rögzített napokat. Az utolsó oszlop mutatja, hogy az optimalizált javaslat mostani állapota teljesíti-e. Egy sorra kattintva megnyílik a tárgy első alkalma. A bal oldali kereső és a képzésszűrő itt is működik. A <b>Szerkesztés</b> gombbal az igény átírható: alkalom adható hozzá vagy törölhető, állítható a hossza, a ZH-jelölés, a forma, a terem, a napigény, a tiltott és a rögzített napok. A változás a javaslatra vonatkozik, mentés után azonnal ellenőrződik, és a többi módosítással együtt mentődik.${Object.keys(E.prefs).length?` <b>${Object.keys(E.prefs).length} tárgy igénye módosítva.</b>`:''}</p>
+    <div class="kpis" style="margin-top:12px">${[[cnt(r=>r.f.p==='péntek'||r.f.p==='szombat'),'napigény (péntek vagy szombat)'],[cnt(r=>r.f.b.length),'tárgynál van tiltott nap'],[cnt(r=>r.fix.length),'tárgynál van rögzített nap'],[cnt(r=>r.v.some(x=>x.z)),'tárgynál van ZH-alkalom'],[nb,'tárgynál nem teljesül valami']].map(([v,l])=>`<span class="pk"><b>${v}</b> ${l}</span>`).join('')}</div></div></section>
+  <section class="card"><div class="scroll"><table id="prefs"><thead><tr><th>Tárgy</th><th>Órabontás</th><th>Forma</th><th>Terem</th><th>Napigény</th><th>Nem ér rá</th><th>Rögzített nap</th><th>A javaslatban</th><th></th></tr></thead><tbody>${body||'<tr><td colspan="9" class="empty">Nincs a szűrőknek megfelelő tárgy.</td></tr>'}</tbody></table></div></section>
+  ${dels?`<section class="card"><h2>Az órarendből törölt tárgyak</h2><div class="scroll"><table><tbody>${dels}</tbody></table></div></section>`:''}
+  ${notes.length?`<section class="card"><h2>Feltevések és megjegyzések az adatokhoz</h2><div class="scroll"><table><thead><tr><th>Típus</th><th>Tárgy</th><th>Oktató</th><th>Részlet</th></tr></thead><tbody>${notes.map(n=>`<tr>${n.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`:''}`;
+}
+
+/* ---------- ellenőrzés ---------- */
+function viewChecks(){ const A=analyze(S.ver); const g=new Map(); for(const c of A.C){ (g.get(c.kind)||g.set(c.kind,[]).get(c.kind)).push(c); }
+  const order={hiba:0,figy:1,info:2}, tag={hiba:['bad','hiba'],figy:['warn','figyelmeztetés'],info:['ok','tájékoztató']};
+  const groups=[...g.entries()].sort((a,b)=>order[a[1][0].sev]-order[b[1][0].sev]||b[1].length-a[1].length);
+  const notes=S.ver==='opt'&&D.notes.length?`<section class="card"><h2>Feltevések az optimalizálásnál</h2><div class="scroll"><table><thead><tr><th>Típus</th><th>Tárgy</th><th>Oktató</th><th>Részlet</th></tr></thead><tbody>${D.notes.map(n=>`<tr>${n.map(x=>`<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`:'';
+  return `<div class="vh"><h1>Ellenőrzés</h1><span class="sub">${S.ver==='opt'?'optimalizált javaslat':'eredeti változat'}: ${A.M.hard} kemény hiba, ${A.M.soft} figyelmeztetés. A lista a teljes órarendre vonatkozik, a szűrők nem szűkítik.</span></div>
+  <section class="card">${groups.length?groups.map(([k,v])=>`<details class="ck"${v[0].sev==='hiba'?' open':''}><summary><span class="tag ${tag[v[0].sev][0]}">${tag[v[0].sev][1]}</span>${esc(k)}<span class="n">${v.length}</span></summary><ul>${v.map(c=>`<li><button data-s="${c.ids[0]}">${esc(c.text)}</button></li>`).join('')}</ul></details>`).join(''):'<div class="empty">Nincs találat.</div>'}</section>
+  ${S.ver==='bea'?'<p style="color:var(--muted);font-family:var(--f-text)">Az eredeti változat nem tartalmaz formát és termet, ezért a terem- és formaellenőrzések itt nem futnak.</p>':''}${notes}`;
+}
+
+/* ---------- részletek ---------- */
+function drawer(){ const el=$('drawer'); const s=S.sel!=null?sess()[S.sel]:null;
+  if(!s){ el.classList.remove('open'); el.innerHTML=''; return; }
+  const all=sess().filter(x=>x.c===s.c).sort((a,b)=>a.d-b.d||a.t-b.t), A=analyze(S.ver), issues=A.C.filter(c=>c.ids.includes(s.i)&&c.sev!=='info');
+  const cap=s.r?ROOMCAP[s.r]:null;
+  el.innerHTML=`<div class="dh"><h2>${esc(s.n)}<small>${esc(s.c)} · ${esc(s.s)}</small></h2><button data-close aria-label="Bezárás">✕</button></div><div class="dbody">
+  <dl class="dl"><dt>Időpont</dt><dd>${dLong(s.d)}<br>${timeOf(s)} (${s.l} tanóra)${s.z?' <i class="zh">ZH</i>':''} · <button class="link" data-wk="${s.d>>1}">${(s.d>>1)+1}. hétvége</button></dd>
+  <dt>Oktató</dt><dd><button class="link" data-go="tea" data-ent="${esc(s.o)}">${esc(tname(s.o))}</button> [${esc(s.o)}]</dd>
+  <dt>Évfolyam</dt><dd>${s.h.map(c=>`<button class="link" data-go="coh" data-ent="${esc(c)}">${esc(c)}</button><span class="kv">${s.y[c]==='K'?'kötelező':s.y[c]==='KV'?'választható':''}</span>`).join('<br>')}</dd>
+  <dt>Forma</dt><dd>${modeTag(s)}${s.r?` <button class="link" data-go="room" data-ent="${esc(s.r)}">${esc(s.r)}</button> (${cap} férőhely)`:''}</dd>
+  ${s.sz!=null?`<dt>Létszám</dt><dd>kb. ${s.sz} fő${cap&&s.sz>cap?' <span class="tag warn">nagyobb a teremnél</span>':''}</dd>`:''}
+  ${s.need?`<dt>Teremigény</dt><dd>${s.need==='L'?'előadóterem':s.need==='P'?'gépterem':esc(s.need.replace('S:',''))+' labor'}</dd>`:''}
+  ${s.p&&s.p!=='bármelyik'?`<dt>Napigény</dt><dd>${esc(s.p)}</dd>`:''}${s.fx?`<dt>Rögzített nap</dt><dd>${esc(s.fx.replace(/-/g,'. '))}.</dd>`:''}
+  ${s.b.length?`<dt>Kizárt napok</dt><dd>${s.b.map(x=>x.slice(5).replace('-','. ')+'.').join(', ')}</dd>`:''}${s.note?`<dt>Megjegyzés</dt><dd>${esc(s.note)}</dd>`:''}</dl>
+  ${S.edit?editPanel(s):isMod(s)?`<p class="was" style="margin:0">Módosítva. Eredetileg: ${placeStr(s.o0)}.</p>`:''}
+  ${issues.length?`<div><h3>Kapcsolódó jelzések</h3>${issues.map(c=>`<p style="margin:0 0 5px"><span class="tag ${c.sev==='hiba'?'bad':'warn'}">${esc(c.kind)}</span><br>${esc(c.text)}</p>`).join('')}</div>`:''}
+  <div><h3>A tárgy összes alkalma · ${all.reduce((x,y)=>x+y.l,0)} tanóra</h3><ul class="occ">${all.map(x=>`<li><button data-s="${x.i}" aria-current="${x.i===s.i}"><span style="width:118px">${dShort(x.d)} ${DAYN[x.d%2].slice(0,2)} ${D.slots[x.t]}</span><span style="width:26px">${x.l} ó</span><span style="flex:1">${esc(x.o)}${x.z?'<i class="zh">ZH</i>':''}</span>${modeTag(x)}<span style="width:34px;text-align:right">${esc(x.r)}</span></button></li>`).join('')}</ul></div></div>`;
+  el.classList.add('open');
+}
+
+/* ---------- szerkesztés ---------- */
+// E[változat][alkalom sorszáma] = {d,t,m,r}: csak az eredetitől eltérő alkalmak. Minden változtatás után törlődik az elemzés gyorsítótára.
+let E = {made:D.made, at:0, opt:{}, bea:{}, cons:[], pins:{opt:{}, bea:{}}, prefs:{}};
+// Eseti korlátozás: {id, type:'room'|'tea'|'coh'|'all', who, d, t0, t1 (kizáró vég), note}. Rögzítés (pins): az optimalizáló nem mozdítja el az alkalmat.
+const stored = () => ({made:E.made, at:E.at, opt:E.opt, bea:E.bea, cons:E.cons, pins:E.pins, prefs:E.prefs});
+const CONSNAME = {room:'Terem', tea:'Oktató', coh:'Évfolyam', all:'Mindenki'};
+const consMask = c => ((1<<(c.t1-c.t0))-1)<<c.t0;
+const consLabel = c => `${CONSNAME[c.type]}${c.type==='all'?'':' '+(c.type==='tea'?tname(c.who):c.who)} · ${dLong(c.d)} ${D.slots[c.t0]}–${endT(c.t1-1)}`;
+function consHits(s, d=s.d, t=s.t, r=s.r, m=s.m){ return E.cons.filter(c=>c.d===d && t<c.t1 && c.t0<t+s.l && (c.type==='all' || (c.type==='tea'&&c.who===s.o) || (c.type==='coh'&&s.h.includes(c.who)) || (c.type==='room'&&m===1&&r&&c.who===r))); }
+const validCons = c => c && ['room','tea','coh','all'].includes(c.type) && Number.isInteger(c.d)&&c.d>=0&&c.d<D.dates.length && Number.isInteger(c.t0)&&Number.isInteger(c.t1)&&c.t0>=0&&c.t1<=12&&c.t0<c.t1;
+const isPinned = s => !!(E.pins[s.v]&&E.pins[s.v][s.i]);
+const undo = [];
+const BASE = {};
+const curOf = s => ({d:s.d,t:s.t,m:s.m,r:s.r});
+function isMod(s){ const o=s.o0; return s.d!==o.d||s.t!==o.t||s.m!==o.m||s.r!==o.r; }
+const nEdits = () => Object.keys(E.opt).length+Object.keys(E.bea).length;
+const placeStr = p => `${dShort(p.d)} ${DAYN[p.d%2].slice(0,2)} ${D.slots[p.t]}${p.m===0?', online':p.m===1?', személyes'+(p.r?' '+p.r:''):''}`;
+function validChange(s,c){ return c && Number.isInteger(c.d)&&c.d>=0&&c.d<D.dates.length && Number.isInteger(c.t)&&c.t>=0&&c.t+s.l<=12 && (c.m===0||c.m===1||c.m===null) && (c.r===''||c.r in ROOMCAP); }
+function applyChange(s, ch, noUndo){
+  if (!noUndo) undo.push({ver:s.v, i:s.i, prev:curOf(s)});
+  Object.assign(s, ch);
+  if (isMod(s)) E[s.v][s.i]=curOf(s); else delete E[s.v][s.i];
+  delete cache[s.v]; E.at=Date.now(); persist();
+}
+function loadEdits(obj){
+  for (const s of D.versions.bea) Object.assign(s, s.o0);
+  rebuildOpt(cleanPrefs(obj.prefs), false);
+  E={prefs:cleanPrefs(obj.prefs), made:D.made, at:obj.at||0, opt:{}, bea:{}, cons:(obj.cons||[]).filter(validCons).map((c,k)=>({id:c.id||('k'+k+Date.now()), type:c.type, who:String(c.who??''), d:c.d, t0:c.t0, t1:c.t1, note:String(c.note||'').slice(0,200)})), pins:{opt:{}, bea:{}}}; let n=0;
+  for (const v of ['opt','bea']) for (const i in ((obj.pins||{})[v]||{})) if(D.versions[v][+i]) E.pins[v][+i]=1;
+  for (const v of ['opt','bea']) for (const [i,c] of Object.entries(obj[v]||{})){ const s=D.versions[v][+i]; if(!s) continue;
+    const ch={d:c.d,t:c.t,m:c.m??null,r:c.r||''}; if(!validChange(s,ch)) continue; Object.assign(s,ch); if(isMod(s)){ E[v][s.i]=curOf(s); n++; } }
+  for (const v in cache) delete cache[v]; undo.length=0; return n;
+}
+/* ---------- igények szerkesztése ---------- */
+// E.prefs[tárgysor] = {rm, need, p, b:[tiltott napok], blocks:[{u, l, z, fx, at}]}: a sor teljes, szerkesztett igénye.
+// u: az alkalom állandó azonosítója (eredeti alkalomnál a sorszáma, újnál 'n…'); at: az új alkalom kiinduló helye.
+function cleanPrefs(o){ const out={}; if(!o||typeof o!=='object') return out; const rows=new Set(REQ0.map(s=>String(s.row)));
+  const str=(x,n)=>String(x??'').trim().slice(0,n);
+  for (const [row,p] of Object.entries(o)){ if(!p||typeof p!=='object') continue; const isBase=rows.has(String(row));
+    if(isBase&&p.del){ out[row]={del:true, blocks:[]}; continue; }
+    let nw=null; if(!isBase){ const w=p.nw; if(!w||!str(w.c,40)||!str(w.n,120)||!str(w.o,12)||!Array.isArray(w.h)||!w.h.length) continue;
+      const h=[...new Set(w.h.map(x=>str(x,40)).filter(Boolean))], y={}, hs={}; for (const c of h){ y[c]=(w.y||{})[c]==='KV'?'KV':'K'; if(!(c in SIZE0)) hs[c]=Math.max(1,Math.min(500,Math.round(+(w.hs||{})[c])||10)); }
+      nw={c:str(w.c,40), n:str(w.n,120), s:str(w.s,16)||str(w.n,8).toUpperCase(), o:str(w.o,12), tn:str(w.tn,80), h, y, hs}; }
+    if(!Array.isArray(p.blocks)||!p.blocks.length) continue;
+    const bl=p.blocks.filter(b=>b&&Number.isInteger(b.l)&&b.l>=1&&b.l<=12).slice(0,20).map(b=>({u:String(b.u), l:b.l, z:b.z?1:0, fx:D.dates.includes(b.fx)?b.fx:null, at:b.at&&Number.isInteger(b.at.d)&&Number.isInteger(b.at.t)?{d:Math.max(0,Math.min(D.dates.length-1,b.at.d)), t:Math.max(0,Math.min(12-b.l,b.at.t)), m:b.at.m===0?0:1, r:(b.at.r in ROOMCAP)?b.at.r:''}:null}));
+    if(!bl.length) continue;
+    out[row]={nw, o:isBase&&str(p.o,12)?str(p.o,12):null, tn:isBase?str(p.tn,80):'', rm:p.rm===0||p.rm===1?p.rm:null, need:(p.need==='L'||p.need==='P'||(typeof p.need==='string'&&p.need.startsWith('S:')&&p.need.slice(2) in ROOMCAP))?p.need:'', p:p.p==='péntek'||p.p==='szombat'?p.p:'bármelyik', b:(Array.isArray(p.b)?p.b:[]).filter(x=>D.dates.includes(x)), blocks:bl}; }
+  return out; }
+// Az optimalizált változat alkalomlistájának újraépítése az igényekből. keep: a mostani helyek és rögzítések megmaradnak (azonosító szerint).
+function rebuildOpt(prefs, keep){ const ver0=S.ver; S.ver='opt'; try{ rebuildOpt0(prefs, keep); } finally { S.ver=ver0; } }
+function rebuildOpt0(prefs, keep){ const old=new Map(); if(keep) for (const s of D.versions.opt) old.set(s.u, {d:s.d, t:s.t, m:s.m, r:s.r, pin:isPinned(s)});
+  D.size=Object.assign({}, SIZE0); D.teachers=Object.assign({}, TEA0);
+  for (const pr of Object.values(prefs)){ if(pr.nw){ Object.assign(D.size, pr.nw.hs); if(pr.nw.tn&&!(pr.nw.o in TEA0)) D.teachers[pr.nw.o]=pr.nw.tn; } else if(pr.o&&pr.tn&&!(pr.o in TEA0)) D.teachers[pr.o]=pr.tn; }
+  const byU=new Map(REQ0.map(s=>[s.u,s])), done=new Set(), L=[], mk=b=>Object.assign({}, b, {b:[...b.b], h:[...b.h], o0:Object.assign({}, b.o0)});
+  for (const base of REQ0){ const pr=prefs[base.row]; if(!pr){ L.push(mk(base)); continue; } if(done.has(base.row)) continue; done.add(base.row);
+    pr.blocks.forEach((bl,k)=>{ const src=byU.get(bl.u), s=mk(src||base); s.u=bl.u; if(pr.o) s.o=pr.o; s.k=k; s.l=bl.l; s.z=bl.z?1:0; s.fx=bl.fx||null; s.rm=bl.z?1:pr.rm; s.need=pr.need; s.p=pr.p; s.b=[...pr.b]; s.isNew=!src;
+      if(!src&&bl.at) s.o0=Object.assign({}, bl.at); if(s.o0.t+s.l>12) s.o0.t=12-s.l; Object.assign(s, s.o0); L.push(s); }); }
+  for (const [row,pr] of Object.entries(prefs)){ const w=pr.nw; if(!w) continue;      // új tárgysorok
+    const sz=w.h.reduce((a,c)=>a+(w.y[c]==='K'?(D.size[c]||0):Math.ceil((D.size[c]||0)/2)),0);
+    pr.blocks.forEach((bl,k)=>{ const o0=bl.at?Object.assign({}, bl.at):{d:0,t:0,m:pr.rm===1||bl.z?1:0,r:''}; if(o0.t+bl.l>12) o0.t=12-bl.l;
+      L.push(Object.assign({c:w.c, n:w.n, s:w.s, o:w.o, h:[...w.h], y:Object.assign({}, w.y), l:bl.l, z:bl.z?1:0, sz, b:[...pr.b], p:pr.p, need:pr.need, fx:bl.fx||null, row, k, rm:bl.z?1:pr.rm, ws:null, u:bl.u, isNew:true, newRow:true, o0}, o0)); }); }
+  L.forEach((s,i)=>{ s.i=i; s.v='opt'; }); D.versions.opt=L; refreshEnts(); if(E.pins) E.pins.opt={}; if(E.opt) E.opt={};
+  for (const s of L){ const st=old.get(s.u); if(st){ Object.assign(s, {d:st.d, t:Math.min(st.t, 12-s.l), m:st.m, r:st.r}); if(st.pin) E.pins.opt[s.i]=1; } }
+  for (const s of L){ if(!prefs[s.row]) continue;      // a forma és a terem igazodik az új igényhez
+    if(s.rm!=null&&s.m!==s.rm){ s.m=s.rm; s.r=''; } if(s.m===0) s.r=''; else if(!s.r||!roomsFor(s).includes(s.r)||!roomFree(s.r,s,s.d,s.t)) s.r=freeRoom(s,s.d,s.t)||''; }
+  if(keep) for (const s of L) if(isMod(s)) E.opt[s.i]=curOf(s);
+  for (const v in cache) delete cache[v]; undo.length=0; S.sel=null; }
+let PD=null;   // az éppen szerkesztett tárgysor piszkozata
+function prefDraft(row){ const pr=E.prefs[row]; if(pr&&!pr.del) return {row, nw:pr.nw?Object.assign({}, pr.nw, {h:[...pr.nw.h], y:Object.assign({}, pr.nw.y), hs:Object.assign({}, pr.nw.hs), nc:'', ns:''}):null, o:pr.nw?pr.nw.o:(pr.o||D.versions.opt.find(s=>String(s.row)===String(row)).o), tn:pr.tn||'', rm:pr.rm, need:pr.need, p:pr.p, b:[...pr.b], blocks:pr.blocks.map(b=>({u:b.u, l:b.l, z:b.z, fx:b.fx||''}))};
+  const v=D.versions.opt.filter(s=>String(s.row)===String(row)).sort((a,b)=>a.k-b.k), plain=v.filter(x=>!x.z), f=v[0];
+  return {row, nw:null, o:f.o, tn:'', rm:plain.length?plain[0].rm:null, need:f.need||'', p:f.p==='péntek'||f.p==='szombat'?f.p:'bármelyik', b:[...f.b], blocks:v.map(s=>({u:s.u, l:s.l, z:s.z, fx:s.fx||''}))}; }
+function prefRead(){ if(!PD) return; const g=id=>document.getElementById(id); if(!g('pe-rm')) return;
+  const tv=g('pe-o').value; if(tv==='+'){ PD.o=g('pe-mono').value.trim().slice(0,12); PD.tn=g('pe-tn').value.trim().slice(0,80); PD.newTea=true; } else { PD.o=tv; PD.tn=''; PD.newTea=false; }
+  if(PD.nw){ const w=PD.nw; w.c=g('pe-c').value.trim(); w.n=g('pe-n').value.trim(); w.s=g('pe-s').value.trim(); w.nc=g('pe-nc').value.trim(); w.ns=g('pe-ns').value;
+    w.h=[]; document.querySelectorAll('[data-pcoh]').forEach(el=>{ if(el.checked){ const c=el.dataset.pcoh; w.h.push(c); w.y[c]=document.querySelector(`[data-pty="${CSS.escape(c)}"]`).value; } }); }
+  PD.rm=g('pe-rm').value===''?null:+g('pe-rm').value; PD.need=g('pe-need').value; PD.p=g('pe-p').value;
+  PD.blocks.forEach((b,k)=>{ b.l=Math.max(1,Math.min(12,Math.round(+g('pe-l'+k).value)||1)); b.z=g('pe-z'+k).checked?1:0; b.fx=g('pe-fx'+k).value; }); }
+function prefSave(){ const ver0=S.ver; S.ver='opt'; try{ return prefSave0(); } finally { S.ver=ver0; if(ver0!=='opt') render(true); } }
+function prefSave0(){ prefRead(); const d=PD, row=d.row, w=d.nw;
+  if(!d.o) return toast('Válassz oktatót, vagy add meg az új oktató monogramját.', 4000);
+  if(d.newTea&&((d.o in D.teachers)||!d.tn)) return toast(d.tn?'Ez a monogram már foglalt. Válaszd ki az oktatót a listából, vagy adj más monogramot.':'Add meg az új oktató nevét is.', 4500);
+  if(w){ if(w.nc){ if(w.nc in D.size) return toast('Ilyen nevű évfolyam már van, a listában pipáld ki.', 4000); w.h.push(w.nc); w.y[w.nc]='K'; w.hs[w.nc]=Math.max(1,Math.round(+w.ns)||10); w.nc=''; }
+    if(!w.c||!w.n) return toast('Add meg a tárgy kódját és nevét.', 4000); if(!w.h.length) return toast('Jelölj ki legalább egy évfolyamot.', 4000); w.o=d.o; w.tn=d.tn; for (const c in w.hs) if(!w.h.includes(c)) delete w.hs[c]; } if(d.blocks.some(b=>b.fx&&d.b.includes(b.fx))) return toast('Egy rögzített nap egyben tiltott nap is. Javítsd, mielőtt mented.', 4000);
+  const fxs=d.blocks.map(b=>b.fx).filter(Boolean); if(fxs.some((x,i)=>i&&x<=fxs[i-1])) return toast('A rögzített napoknak az alkalmak sorrendjében kell követniük egymást.', 4000);
+  const prev=E.prefs[row]; let n=0;
+  E.prefs[row]={nw:w?{c:w.c, n:w.n, s:w.s||w.n.slice(0,8).toUpperCase(), o:w.o, tn:w.tn, h:[...w.h], y:Object.assign({}, w.y), hs:Object.assign({}, w.hs)}:null, o:!w&&d.o!==REQ0.find(x=>String(x.row)===String(row)).o?d.o:null, tn:!w?d.tn:'', rm:d.rm, need:d.need, p:d.p, b:[...d.b].sort(), blocks:d.blocks.map(b=>({u:b.u||('n'+row+'_'+Date.now().toString(36)+(n++)), l:b.l, z:b.z?1:0, fx:b.fx||null, at:(prev&&prev.blocks.find(x=>x.u===b.u)||{}).at||null}))};
+  rebuildOpt(E.prefs, true);
+  // az új alkalmak helyet kapnak: az első szabad, szabályos hely a sorrendnek megfelelően; ha nincs, az Ellenőrzés jelzi
+  const L=D.versions.opt; for (const s of L){ if(String(s.row)!==String(row)||!s.isNew) continue; const bl=E.prefs[row].blocks[s.k]; if(bl.at) continue;
+    const before=L.filter(x=>String(x.row)===String(s.row)&&x.k<s.k).reduce((a,x)=>Math.max(a,x.d),-1); let spot=null; s.m=s.rm!=null?s.rm:0;
+    for (let dd=before+1; dd<D.dates.length&&!spot; dd++) for (let tt=0; tt+s.l<=12; tt++){ delete cache.opt; if(probe(s,dd,tt,s.m).sev===0){ spot=[dd,tt]; break; } }
+    if(!spot) spot=[Math.min(D.dates.length-1,before+1),0]; s.d=spot[0]; s.t=spot[1]; s.r=s.m===1?(freeRoom(s,s.d,s.t)||''):''; s.o0={d:s.d,t:s.t,m:s.m,r:s.r}; bl.at=Object.assign({}, s.o0); }
+  E.opt={}; for (const s of L) if(isMod(s)) E.opt[s.i]=curOf(s);
+  delete cache.opt; PD=null; E.at=Date.now(); persist(); render(true);
+  const hard=analyze('opt').M.hard; toast(hard?`Mentve. Az órarendben most ${hard} kemény hiba van: futtasd az újratervezést a Beállításokban.`:'Mentve. Az órarend megfelel az új igénynek.', 4500); }
+function prefAct(act, d){
+  if(act==='pedit'){ PD=prefDraft(d.row); S.sel=null; return render(true); }
+  if(act==='pnew'){ PD={row:'x'+Date.now().toString(36), nw:{c:'', n:'', s:'', o:'', tn:'', h:[], y:{}, hs:{}, nc:'', ns:''}, o:'', tn:'', rm:null, need:'L', p:'bármelyik', b:[], blocks:[{u:null, l:4, z:0, fx:''}]}; S.sel=null; render(true); const el=document.querySelector('.pedit'); if(el) el.scrollIntoView({block:'start'}); return; }
+  if(act==='prowdel'){ if(E.prefs[d.row]&&E.prefs[d.row].nw) delete E.prefs[d.row]; else E.prefs[d.row]={del:true, blocks:[]}; rebuildOpt(E.prefs, true); PD=null; E.at=Date.now(); persist(); render(true); return toast('A tárgy kikerült az órarendből'); }
+  if(act==='pcancel'){ PD=null; return render(true); }
+  if(act==='psave') return prefSave();
+  if(act==='preset'){ delete E.prefs[d.row]; rebuildOpt(E.prefs, true); PD=null; E.at=Date.now(); persist(); render(true); return toast('Az eredeti igény visszaállítva'); }
+  prefRead();
+  if(act==='padd'){ if(PD.blocks.length<20) PD.blocks.push({u:null, l:PD.blocks[PD.blocks.length-1].l, z:0, fx:''}); }
+  if(act==='pdel'){ if(PD.blocks.length>1) PD.blocks.splice(+d.k,1); }
+  if(act==='pbusy'){ const x=D.dates[+d.day]; PD.b=PD.b.includes(x)?PD.b.filter(y=>y!==x):[...PD.b,x]; }
+  render(true); }
+function prefEditor(r){ const d=PD, w=d.nw, base=REQ0.filter(s=>String(s.row)===String(d.row)), h=d.blocks.reduce((a,b)=>a+b.l,0), h0=base.length?base.reduce((a,s)=>a+s.l,0):h;
+  const teas=Object.keys(D.teachers).sort((a,b)=>tname(a).replace(/^Dr\. /,'').localeCompare(tname(b).replace(/^Dr\. /,''),'hu'));
+  const teaSel=`<label>Oktató<select id="pe-o">${w&&!d.o?'<option value="">válassz…</option>':''}${teas.map(m=>`<option value="${esc(m)}" ${!d.newTea&&m===d.o?'selected':''}>${esc(tname(m))} [${esc(m)}]</option>`).join('')}<option value="+" ${d.newTea?'selected':''}>+ új oktató…</option></select></label><label>Új oktató monogramja<input id="pe-mono" class="tin" maxlength="12" value="${d.newTea?esc(d.o):''}" placeholder="csak új oktatónál"></label><label>Új oktató neve<input id="pe-tn" class="tin" maxlength="80" value="${d.newTea?esc(d.tn):''}" placeholder="csak új oktatónál"></label>`;
+  const ident=w?`<div class="pe-id"><h3>Az új tárgy adatai</h3><div class="pe-f"><label>Kód<input id="pe-c" class="tin" maxlength="40" value="${esc(w.c)}"></label><label>Tárgy neve<input id="pe-n" class="tin wide" maxlength="120" value="${esc(w.n)}"></label><label>Rövid név (rácsban)<input id="pe-s" class="tin" maxlength="16" value="${esc(w.s)}"></label>${teaSel}</div>
+    <h3 style="margin-top:12px">Évfolyamok <span class="hlp" style="display:inline;text-transform:none;letter-spacing:0">pipáld ki, kik hallgatják; K = kötelező, KV = választható</span></h3><div class="pe-c">${[...new Set([...COHS, ...w.h])].map(c=>`<span class="pc"><label><input type="checkbox" data-pcoh="${esc(c)}" ${w.h.includes(c)?'checked':''}> ${esc(c)}</label><select data-pty="${esc(c)}" aria-label="${esc(c)} típusa"><option ${w.y[c]!=='KV'?'selected':''}>K</option><option ${w.y[c]==='KV'?'selected':''}>KV</option></select></span>`).join('')}</div>
+    <div class="pe-f" style="margin-top:8px"><label>Új évfolyam neve<input id="pe-nc" class="tin" maxlength="40" value="${esc(w.nc)}" placeholder="például MI BSc 8"></label><label>Létszáma<input id="pe-ns" type="number" class="nin" min="1" max="500" value="${esc(w.ns)}"></label></div></div>`:`<div class="pe-id"><div class="pe-f">${teaSel}</div></div>`;
+  const opt=(v,l,cur)=>`<option value="${esc(v)}" ${String(v)===String(cur??'')?'selected':''}>${esc(l)}</option>`;
+  const special=D.rooms.filter(x=>x[2]==='S').map(x=>['S:'+x[0], x[0]+' (kért terem)']);
+  const days=k=>D.dates.map((x,i)=>i%2===k?`<button type="button" class="dbtn${d.b.includes(x)?' on':''}" data-act="pbusy" data-day="${i}" aria-pressed="${d.b.includes(x)}" title="${dLong(i)}">${dHu(x)}</button>`:'').join('');
+  return `<tr class="pedit"><td colspan="9"><div class="pe">
+    <div class="pe-h">${r?`<b>${esc(r.f.n)}</b> · ${esc(tname(r.f.o))} <span class="hlp" style="display:inline">${esc(r.f.c)} · ${esc(r.f.h.join(', '))}</span>`:'<b>Új tárgy felvétele</b>'}</div>${ident}
+    <div class="pe-g"><div><h3>Órabontás</h3>
+      <table class="pe-b"><thead><tr><th>#</th><th>Tanóra</th><th>ZH</th><th>Rögzített nap</th><th></th></tr></thead><tbody>${d.blocks.map((b,k)=>`<tr><td>${k+1}.</td>
+        <td><input type="number" class="nin" id="pe-l${k}" min="1" max="12" step="1" value="${b.l}" aria-label="${k+1}. alkalom hossza tanórában"></td>
+        <td><input type="checkbox" id="pe-z${k}" ${b.z?'checked':''} aria-label="${k+1}. alkalom ZH"></td>
+        <td><select id="pe-fx${k}" aria-label="${k+1}. alkalom rögzített napja">${opt('','nincs',b.fx)}${D.dates.map((x,i)=>opt(x,`${dHu(x)} ${DAYN[i%2]}`,b.fx)).join('')}</select></td>
+        <td>${d.blocks.length>1?`<button type="button" class="link" data-act="pdel" data-k="${k}">Törlés</button>`:''}${b.u?'':' <span class="tag ok">új</span>'}</td></tr>`).join('')}</tbody></table>
+      <p style="margin:6px 0 0"><button type="button" class="ibtn" data-act="padd">+ Alkalom</button> <span class="hlp" style="display:inline;margin-left:8px">Összesen <b id="pe-sum">${h}</b> tanóra${h!==h0?` <span class="tag warn">az eredeti kitöltésben ${h0}</span>`:''}. A ZH-alkalom mindig személyes.</span></p></div>
+    <div><h3>Forma, terem, nap</h3><div class="pe-f">
+      <label>Forma<select id="pe-rm">${opt('','mindegy',d.rm)}${opt(1,'személyes',d.rm)}${opt(0,'online',d.rm)}</select></label>
+      <label>Terem<select id="pe-need">${opt('','nincs megadva',d.need)}${opt('L','előadóterem',d.need)}${opt('P','gépterem',d.need)}${special.map(([v,l])=>opt(v,l,d.need)).join('')}</select></label>
+      <label>Napigény<select id="pe-p">${opt('bármelyik','bármelyik',d.p)}${opt('péntek','péntek',d.p)}${opt('szombat','szombat',d.p)}</select></label></div>
+      <h3 style="margin-top:12px">Nem ér rá <span class="hlp" style="display:inline;text-transform:none;letter-spacing:0">kattints a napokra (${d.b.length} kijelölve)</span></h3>
+      <div class="pe-d"><span>péntek</span>${days(0)}</div><div class="pe-d"><span>szombat</span>${days(1)}</div></div></div>
+    <div class="pe-a"><button type="button" class="ibtn pri" data-act="psave">Mentés</button> <button type="button" class="ibtn" data-act="pcancel">Mégse</button>
+      ${E.prefs[d.row]&&base.length?`<button type="button" class="link" data-act="preset" data-row="${esc(d.row)}">Az eredeti igény visszaállítása</button>`:''}${r?`<button type="button" class="link" data-act="prowdel" data-row="${esc(d.row)}">Tárgy törlése az órarendből</button>`:''}
+      <span class="hlp" style="display:inline">Mentés után az órarend azonnal ellenőrzi az új igényt. Ha hiba keletkezik, a Beállítások nézet újratervezése a legkevesebb mozgatással rendbe teszi.</span></div></div></td></tr>`; }
+
+function exportEdits(){ const out={made:E.made, at:E.at, opt:E.opt, bea:E.bea, cons:E.cons, pins:E.pins, prefs:E.prefs, olvashato:[], korlatozasok:E.cons.map(c=>({leiras:consLabel(c), megjegyzes:c.note}))};
+  for (const v of ['opt','bea']) for (const i in E[v]){ const s=D.versions[v][i];
+    out.olvashato.push({valtozat:v, targy:s.n, kod:s.c, oktato:tname(s.o), evfolyamok:s.h, tanora:s.l,
+      eredeti:{datum:D.dates[s.o0.d], kezdes:D.slots[s.o0.t], forma:modeName(s.o0.m), terem:s.o0.r},
+      uj:{datum:D.dates[s.d], kezdes:D.slots[s.t], forma:modeName(s.m), terem:s.r}}); }
+  return out; }
+
+/* mentés: mindig a böngészőbe, és ha a lap tárolója elérhető, oda is */
+let db=null, dbOk=false, saveState='local', dbT=null, dbBusy=false, dbDirty=false;
+function persist(){ try{ localStorage.setItem('lev-orarend-edits-v1', JSON.stringify(stored())); }catch(e){ if(!dbOk) saveState='none'; } syncSend({k:'edits', data:stored()}); dbSave(); }
+function dbSave(){ if(!dbOk) return; saveState='saving'; clearTimeout(dbT);
+  dbT=setTimeout(async function run(){ if(dbBusy){ dbDirty=true; return; } dbBusy=true;
+    try{ await db.doc('edits/current').set({json:JSON.stringify(exportEdits()), at:E.at, made:E.made, count:nEdits()}); saveState='cloud'; }catch(e){ saveState='clouderr'; }
+    dbBusy=false; editbar(); if(dbDirty){ dbDirty=false; run(); } }, 700); }
+async function dbInit(){ if(!window.claude?.use) return;
+  try{ db=await window.claude.use('db'); if(!db) return;
+    const snap=await Promise.race([db.doc('edits/current').get(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+    if(!snap.exists && snap.metadata && snap.metadata.fromCache) return;
+    dbOk=true; saveState='cloud'; let rem=null;
+    if(snap.exists){ try{ rem=JSON.parse(snap.data().json||'null'); }catch(e){} }
+    if(rem && rem.made===D.made && (rem.at||0)>(E.at||0)){ const n=loadEdits(rem); try{ localStorage.setItem('lev-orarend-edits-v1', JSON.stringify(stored())); }catch(e){} render(true); if(n) toast(`${n} mentett módosítás betöltve`); }
+    else if((nEdits()||E.cons.length||Object.keys(E.prefs).length) && (!rem || E.at>(rem.at||0))) dbSave();
+    editbar();
+  }catch(e){} }
+async function saveFile(filename, text, mime){
+  if (window.claude?.use){ let dl=null; try{ dl=await window.claude.use('downloads'); }catch(e){}
+    if (dl){ try{ await dl.save({filename, data:text}); toast('Fájl mentve'); }catch(e){ if(!e||e.code!=='declined') toast('A fájl mentése nem sikerült'); } return; }
+    return toast('A fájlmentés ebben a nézetben nem érhető el'); }
+  try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:mime})); a.download=filename; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('A fájl mentése nem sikerült'); }
+}
+
+/* egy alkalom új helyének vizsgálata: 0 szabad, 1 puha jelzés, 2 kemény ütközés, 3 nem fér ki a napból */
+function probe(s, d, t, m=s.m){
+  if (t<0 || t+s.l>12) return {sev:3, why:[]};
+  const why=[]; let sev=0; var roomBusy=false; const hard=x=>{ sev=2; if(!why.includes(x)) why.unshift(x); }, soft=x=>{ sev=Math.max(sev,1); if(!why.includes(x)) why.push(x); };
+  if (s.b.includes(D.dates[d])) hard('az oktató kizárt napja');
+  if (s.z && m===0) hard('a ZH nem lehet online');
+  for (const c of consHits(s,d,t,'',m)) hard('eseti korlátozás: '+consLabel(c));
+  if (m===1 && s.r && E.cons.some(c=>c.type==='room'&&c.who===s.r&&c.d===d&&t<c.t1&&c.t0<t+s.l)) roomBusy=true;
+  if ((s.p==='péntek'&&d%2===1)||(s.p==='szombat'&&d%2===0)) soft('az oktató '+(s.p==='péntek'?'pénteket':'szombatot')+' kért');
+  if (s.fx && D.dates[d]!==s.fx) hard('az oktató rögzített napot adott meg');
+  if (s.row!=null) for (const b of sess()){ if(b===s||b.row!==s.row) continue; if((b.k<s.k&&b.d>=d)||(b.k>s.k&&b.d<=d)){ hard('felborulna a tárgy alkalmainak sorrendje'); break; } }
+  for (const b of sess()){ if(b===s||b.d!==d) continue;
+    const com=s.h.filter(c=>b.h.includes(c));
+    if (com.length && m!=null && b.m!=null && b.m!==m) hard(`kevert nap (${com[0]} aznap ${modeName(b.m)})`);
+    if (b.o===s.o && m!=null && b.m!=null && b.m!==m) hard(`az oktató aznap ${modeName(b.m)} órát is tart`);
+    if (!(t<b.t+b.l && b.t<t+s.l) || b.c===s.c) continue;
+    if (b.o===s.o) hard('oktatóütközés: '+b.s);
+    if (com.length){ if(com.some(c=>s.y[c]==='K'&&b.y[c]==='K')) hard(`évfolyamütközés: ${b.s} (${com[0]})`); else soft(`választható tárgy ütközik: ${b.s}`); }
+    if (s.r && b.r===s.r) roomBusy=true; }
+  if (m===1 && (roomBusy||!s.r) && !freeRoom(s,d,t)) soft('nincs szabad megfelelő terem');
+  return {sev, why, roomBusy};
+}
+function roomFree(r, s, d, t){ return !E.cons.some(c=>c.type==='room'&&c.who===r&&c.d===d&&t<c.t1&&c.t0<t+s.l) && !sess().some(b=>b!==s && b.r===r && b.d===d && t<b.t+b.l && b.t<t+s.l); }
+function roomsFor(s){ if(!s.need) return D.rooms.map(r=>r[0]); if(s.need.startsWith('S:')) return [s.need.slice(2)];
+  const mx=Math.max(...D.rooms.filter(r=>r[2]===s.need).map(r=>r[1])), need=Math.min(s.sz||0, mx);
+  return D.rooms.filter(r=>r[2]===s.need && r[1]>=need).sort((a,b)=>(/^(I|PC)/.test(b[0])-/^(I|PC)/.test(a[0]))||a[1]-b[1]).map(r=>r[0]); }
+function freeRoom(s, d, t){ return roomsFor(s).find(r=>roomFree(r,s,d,t)) || ''; }
+function report(s, what){ const A=analyze(s.v); const iss=A.C.filter(c=>c.ids.includes(s.i)&&c.sev==='hiba');
+  toast(`${what}: ${s.s}, ${placeStr(s)}` + (iss.length?` · ${iss.length} kemény ütközés: ${iss[0].kind.toLowerCase()}`:' · nincs kemény ütközés'), iss.length?4200:2400); }
+function moveTo(s, d, t){
+  if (t<0||t+s.l>12) return;
+  const ch={d, t, m:s.m, r:s.r};
+  if (s.m===1 && (!s.r || !roomFree(s.r,s,d,t))){ const r=freeRoom(s,d,t); if(r) ch.r=r; }
+  if (ch.d===s.d&&ch.t===s.t&&ch.r===s.r) return;
+  applyChange(s, ch); S.sel=s.i; render(true); report(s,'Áthelyezve');
+}
+function setMode(s, m){ if(s.m===m) return; const ch={d:s.d,t:s.t,m,r:''}; if(m===1) ch.r=(s.o0.r&&roomFree(s.o0.r,s,s.d,s.t))?s.o0.r:freeRoom(s,s.d,s.t); applyChange(s,ch); render(true); report(s,'Forma átállítva'); }
+function undoLast(){ const u=undo.pop(); if(!u) return;
+  if(u.batch){ for(const x of u.batch){ const s=D.versions[x.ver][x.i]; Object.assign(s,x.prev); if(isMod(s)) E[x.ver][x.i]=curOf(s); else delete E[x.ver][x.i]; } for(const v in cache) delete cache[v]; E.at=Date.now(); persist(); lastRun=null; render(true); return toast(`Visszavonva: ${u.batch.length} alkalom`); }
+  const s=D.versions[u.ver][u.i]; applyChange(s,u.prev,true); if(S.ver===u.ver) S.sel=s.i; render(true); toast('Visszavonva: '+s.s); }
+function editAct(act, d){
+  if (act[0]==='p'&&['pedit','pnew','prowdel','pcancel','psave','preset','padd','pdel','pbusy'].includes(act)) return prefAct(act, d);
+  if (act==='undo') return undoLast();
+  if (act==='runopt') return runOpt('full');
+  if (act==='runmin') return runOpt('min');
+  if (act==='pin'){ const s=sess()[+d.sid]; if(isPinned(s)) delete E.pins[s.v][s.i]; else E.pins[s.v][s.i]=1; E.at=Date.now(); persist(); return render(true); }
+  if (act==='consadd'){ const c=S.cd, t0=+c.t0, t1=Math.max(t0+1,+c.t1); E.cons.push({id:'k'+Date.now(), type:c.type, who:c.type==='all'?'':c.who, d:+c.d, t0, t1, note:(($('cons-note')||{}).value||'').trim().slice(0,200)}); for(const v in cache) delete cache[v]; E.at=Date.now(); persist(); render(true); const n=D.versions.opt.filter(s=>consHits(s).length).length; return toast(n?`Korlátozás felvéve: ${n} alkalmat érint a javaslatban`:'Korlátozás felvéve: egyetlen alkalmat sem érint'); }
+  if (act==='consdel'){ E.cons=E.cons.filter(c=>c.id!==d.id); for(const v in cache) delete cache[v]; E.at=Date.now(); persist(); return render(true); }
+  if (act==='newwin'){ let w=null; try{ w=window.open(location.href.split('#')[0]+'#'+(S.view==='oktato'?'evfolyam':'oktato'), '_blank', 'popup,width=1280,height=900'); }catch(e){} if(!w) toast('Az új ablakot a böngésző nem engedte megnyitni. Nyisd meg ugyanezt az oldalt kézzel egy másik ablakban: a két ablak magától összehangolódik.', 6000); return; }
+  if (act==='stopopt'){ if(optRun&&optRun.stopFn) optRun.stopFn(); return; }
+  if (act==='optdefaults'){ S.opt=Object.assign({},OPTDEF); return render(true); }
+  if (act==='saveopt'){ const o=S.opt; return saveFile('orarend-beallitasok.json', JSON.stringify({weights:{day:+o.day,span:+o.span,over8:+o.over8,over10:+o.over10,tday:+o.tday,pref:+o.pref,ksat:+o.ksat,online:+o.online,samewk:+o.samewk}, target:+o.target, hardpref:!!o.hardpref, stab:+o.stab, made:D.made, secs:300,
+      constraints:E.cons.map(c=>({type:c.type, who:c.who, date:D.dates[c.d], t0:c.t0, t1:c.t1, note:c.note})),
+      pins:D.versions.opt.filter(s=>isPinned(s)||(o.lock&&isMod(s))).map(s=>({id:s.i, d:s.d, t:s.t, m:s.m})),
+      uj_evfolyamok:Object.fromEntries(Object.entries(D.size).filter(([c])=>!(c in SIZE0))),
+      igenyek:Object.keys(E.prefs).length?D.versions.opt.map(s=>({id:s.i, base:s.newRow?null:s.isNew?REQ0.find(x=>x.row===s.row).i:+s.u, uj:!!s.isNew, sor:s.newRow?{code:s.c, name:s.n, short:s.s, cohs:s.h, typ:s.y, size:s.sz}:null, mono:s.o, teacher:tname(s.o), row:s.row, k:s.k, len:s.l, zh:!!s.z, mode:s.rm, daypref:s.p, busy:s.b, fix:s.fx, need:s.need})):null,
+      allapot:D.versions.opt.map(s=>({id:s.i, d:s.d, t:s.t, m:s.m}))},null,1), 'application/json'); }
+  if (act==='intronext'){ introStep++; return introRender(); }
+  if (act==='introprev'){ introStep--; return introRender(); }
+  if (act==='introskip'){ introStep=-1; try{ localStorage.setItem('lev-orarend-intro-v1','1'); }catch(e){} return introRender(); }
+  if (act==='introstart'){ introStep=0; return introRender(); }
+  if (act==='revert'){ const s=D.versions[d.ver||S.ver][+d.sid]; applyChange(s, Object.assign({}, s.o0)); render(true); return toast('Visszaállítva: '+s.s); }
+  if (act==='revertall'){ if(d.sure===undefined){ S.sure=true; return render(true); } S.sure=false; const snapshot={at:Date.now()}; loadEdits(snapshot); E.at=Date.now(); persist(); render(true); return toast('Minden módosítás visszaállítva'); }
+  if (act==='cancelsure'){ S.sure=false; return render(true); }
+  if (act==='savejson') return saveFile('orarend-modositasok.json', JSON.stringify(exportEdits(),null,1), 'application/json');
+  if (act==='savecsv'){ const rows=sess().slice().sort((a,b)=>a.d-b.d||a.t-b.t).map(s=>[D.dates[s.d],DAYN[s.d%2],D.slots[s.t],endT(s.t+s.l-1),s.l,s.n,s.s,s.c,tname(s.o),s.o,s.h.join(', '),modeName(s.m),s.r,s.sz??'',s.z?'ZH':'',isMod(s)?'módosítva':'']);
+    const q=x=>/[";\n]/.test(String(x))?'"'+String(x).replace(/"/g,'""')+'"':String(x);
+    const csv='\ufeff'+[['Dátum','Nap','Kezdés','Vége','Tanóra','Tárgy','Rövid','Kód','Oktató','Monogram','Évfolyamok','Forma','Terem','Létszám','ZH','Kézi módosítás'],...rows].map(r=>r.map(q).join(';')).join('\r\n');
+    return saveFile(`orarend-${S.ver==='opt'?'javaslat':'eredeti'}.csv`, csv, 'text/csv'); }
+  if (act==='load') return $('loadf').click();
+  if (act==='mods') return go('modositasok');
+}
+function editbar(){ const el=$('editbar'); $('editbtn').setAttribute('aria-pressed', S.edit); el.hidden=!S.edit; if(!S.edit) return;
+  const M=analyze(S.ver).M, B=BASE[S.ver], n=nEdits();
+  const dl=(k,lab)=>{ const d=M[k]-B[k]; return `<span class="m">${lab} <b>${M[k]}</b>${d?` <span class="tag ${d<0?'ok':'bad'}">${d>0?'+':'−'}${Math.abs(d)}</span>`:''}</span>`; };
+  const st={cloud:'Mentve a laphoz, más eszközön is megnyílik', saving:'Mentés…', clouderr:'A laphoz mentés nem sikerült, a böngészőben megvan', local:'Mentve ebben a böngészőben', none:'Nem menthető ebben a böngészőben, használd a fájlba mentést'}[saveState];
+  el.innerHTML=`<span class="hint">Húzd az alkalmat új helyre, vagy kattints rá a pontos beállításhoz.</span>${dl('hard','kemény ütközés')}${dl('cohDays','évfolyam-nap')}${dl('holes','lyukasóra')}<span class="sp"></span>
+    <span class="st">${n?st:''}</span><button class="ibtn" data-act="mods">${n} módosítás</button><button class="ibtn" data-act="undo" ${undo.length?'':'disabled'} title="Ctrl+Z">Visszavonás</button><button class="ibtn" data-act="savejson" ${n?'':'disabled'}>Módosítások fájlba</button><button class="ibtn" data-act="load">Betöltés</button><button class="ibtn" data-act="savecsv">Órarend CSV-be</button>`;
+}
+function editPanel(s){
+  const mark=p=>p.sev===0?'✓':p.sev===1?'⚠':p.sev===2?'✕':'';
+  const dayOpts=D.dates.map((x,d)=>{ const p=probe(s,d,s.t); return `<option value="${d}" ${d===s.d?'selected':''}>${dShort(d)} ${DAYN[d%2]} ${d===s.d?'':mark(p)}</option>`; }).join('');
+  const tOpts=D.slots.map((x,t)=>t+s.l>12?'':`<option value="${t}" ${t===s.t?'selected':''}>${x}–${endT(t+s.l-1)} ${t===s.t?'':mark(probe(s,s.d,t))}</option>`).join('');
+  const fit=roomsFor(s), rOpts=['',...D.rooms.map(r=>r[0])].map(r=>r===''?`<option value="" ${s.r===''?'selected':''}>nincs terem</option>`:`<option value="${r}" ${r===s.r?'selected':''}>${r} (${ROOMCAP[r]} fő)${roomFree(r,s,s.d,s.t)?'':' – foglalt'}${fit.includes(r)?'':' – nem felel meg az igénynek'}</option>`).join('');
+  const cand=[]; for(let d=0;d<D.dates.length;d++) for(let t=0;t+s.l<=12;t++){ if(d===s.d&&t===s.t) continue; if(probe(s,d,t).sev===0) cand.push([Math.abs(d-s.d)+(d%2!==s.d%2?0.5:0), d, t]); }
+  const seen=new Set(), best=cand.sort((a,b)=>a[0]-b[0]||a[2]-b[2]).filter(c=>!seen.has(c[1])&&seen.add(c[1])).slice(0,8);
+  const now=probe(s,s.d,s.t);
+  return `<div><h3>Szerkesztés</h3><div class="ed">
+    <label for="ed-d">Nap</label><select id="ed-d" data-edit="d" data-sid="${s.i}">${dayOpts}</select>
+    <label for="ed-t">Időpont</label><select id="ed-t" data-edit="t" data-sid="${s.i}">${tOpts}</select>
+    <label>Forma</label><span class="seg"><button data-m01="1" data-sid="${s.i}" aria-pressed="${s.m===1}">személyes</button><button data-m01="0" data-sid="${s.i}" aria-pressed="${s.m===0}">online</button></span>
+    ${s.m===1?`<label for="ed-r">Terem</label><select id="ed-r" data-edit="r" data-sid="${s.i}">${rOpts}</select>`:''}</div>
+    <p class="was" style="margin:8px 0 0">A listákban ✓ szabad hely, ⚠ puha jelzés, ✕ kemény ütközés.${now.why.length?' A mostani helyen: '+esc(now.why.join('; '))+'.':''}</p>
+    ${isMod(s)?`<p class="was" style="margin:6px 0 0">Eredetileg: ${placeStr(s.o0)}. <button class="link" data-act="revert" data-sid="${s.i}">Visszaállítás</button></p>`:''}
+    <p style="margin:10px 0 0"><button class="ibtn" data-act="pin" data-sid="${s.i}" aria-pressed="${isPinned(s)}">${isPinned(s)?'Rögzítve · feloldás':'Rögzítés ezen a helyen'}</button> <span class="was">A rögzített alkalmat az optimalizáló nem mozdítja el.</span></p></div>
+  <div><h3>Legközelebbi szabad helyek</h3>${best.length?`<div class="sugg">${best.map(c=>`<button class="pchip" data-place="${c[1]},${c[2]}" data-sid="${s.i}">${dShort(c[1])} ${DAYN[c[1]%2].slice(0,2)} ${D.slots[c[2]]}</button>`).join('')}</div>`:'<p class="was" style="margin:0">Nincs ütközésmentes hely ezzel a formával.</p>'}</div>`;
+}
+function viewMods(){ const rows=[]; for(const v of ['opt','bea']) for(const i in E[v]) rows.push(D.versions[v][i]);
+  rows.sort((a,b)=>a.v.localeCompare(b.v)||a.d-b.d||a.t-b.t);
+  return `<div class="vh"><h1>Módosítások</h1><span class="sub">${rows.length} kézzel áthelyezett vagy átállított alkalom</span><div class="nav">${rows.length?(S.sure?`<button class="ibtn" data-act="revertall" data-sure>Igen, mindet visszaállítom</button><button class="ibtn" data-act="cancelsure">Mégsem</button>`:`<button class="ibtn" data-act="revertall">Összes visszaállítása</button>`):''}</div></div>
+  <section class="card">${rows.length?`<div class="scroll"><table><thead><tr><th>Változat</th><th>Tárgy</th><th>Oktató</th><th>Évfolyamok</th><th>Eredeti hely</th><th>Új hely</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr><td>${s.v==='opt'?'javaslat':'eredeti'}</td><td><b>${esc(s.n)}</b></td><td>${esc(tname(s.o))}</td><td>${esc(s.h.join(', '))}</td><td>${placeStr(s.o0)}</td><td><b>${placeStr(s)}</b></td><td style="white-space:nowrap">${s.v===S.ver?`<button class="link" data-s="${s.i}">Megnyitás</button> · `:''}<button class="link" data-act="revert" data-ver="${s.v}" data-sid="${s.i}">Visszaállítás</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">Még nincs kézi módosítás. Kapcsold be a Szerkesztést a fejlécben, majd húzz át egy alkalmat az Évfolyam, Oktató, Terem vagy Hétvége nézetben.</div>`}</section>`;
+}
+
+/* húzás */
+let drag=null;
+const rowPx = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--row'))||28;
+function slotAt(db, y){ return Math.max(0, Math.min(12-drag.s.l, Math.floor((y-db.getBoundingClientRect().top)/rowPx())-drag.grab)); }
+// Saját, mutatóeseményekre épülő húzás: egérrel és érintéssel is működik.
+let press=null, justDragged=false;
+function dbAt(x,y){ const el=document.elementFromPoint(x,y); return el&&el.closest?el.closest('.db[data-d]'):null; }
+document.addEventListener('pointerdown', e=>{ if(!S.edit||e.button>0) return; const c=e.target.closest&&e.target.closest('.chip'); if(!c) return;
+  press={c, x:e.clientX, y:e.clientY, id:e.pointerId}; });
+document.addEventListener('pointermove', e=>{ if(!press||e.pointerId!==press.id) return;
+  if(!drag){ if(Math.hypot(e.clientX-press.x,e.clientY-press.y)<6) return;
+    const c=press.c, s=sess()[+c.dataset.s];
+    drag={s, grab:Math.max(0,Math.min(s.l-1,Math.floor((press.y-c.getBoundingClientRect().top)/rowPx())))};
+    document.body.classList.add('dragging'); c.classList.add('src'); $('hl').textContent='';
+    document.querySelectorAll('.db[data-d]').forEach(db=>{ const d=+db.dataset.d; let h='';
+      for(let t=0;t+s.l<=12;t++){ if(d===s.d&&t===s.t) continue; const p=probe(s,d,t); if(p.sev<3) h+=`<i class="s${p.sev}" style="top:calc(var(--row)*${t})"></i>`; }
+      const o=document.createElement('div'); o.className='ov'; o.innerHTML=h; db.appendChild(o); }); }
+  e.preventDefault();
+  const db=dbAt(e.clientX,e.clientY);
+  if(!db){ drag.db=null; document.querySelectorAll('.ghost').forEach(g=>g.remove()); return; }
+  const t=slotAt(db,e.clientY), d=+db.dataset.d; if(drag.db===db&&drag.t===t) return; drag.db=db; drag.t=t;
+  document.querySelectorAll('.ghost').forEach(g=>g.remove()); const p=probe(drag.s,d,t);
+  const g=document.createElement('div'); g.className='ghost s'+Math.min(2,p.sev); g.style.top=`calc(var(--row)*${t} + 1px)`; g.style.height=`calc(var(--row)*${drag.s.l} - 2px)`;
+  g.textContent=`${D.slots[t]}–${endT(t+drag.s.l-1)} ${p.why.length?p.why.slice(0,2).join('; '):'szabad'}`; db.appendChild(g); });
+function endDrag(){ drag=null; press=null; document.body.classList.remove('dragging'); document.querySelectorAll('.ov,.ghost').forEach(x=>x.remove()); document.querySelectorAll('.chip.src').forEach(x=>x.classList.remove('src')); }
+document.addEventListener('pointerup', e=>{ if(!press) return; if(!drag){ press=null; return; }
+  const s=drag.s, db=dbAt(e.clientX,e.clientY); let d,t; if(db){ t=slotAt(db,e.clientY); d=+db.dataset.d; }
+  endDrag(); justDragged=true; setTimeout(()=>{ justDragged=false; },50); if(db) moveTo(s,d,t); });
+document.addEventListener('pointercancel', endDrag);
+document.addEventListener('click', e=>{ if(justDragged){ e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('dragstart', e=>{ if(S.edit&&e.target.closest&&e.target.closest('.chip')) e.preventDefault(); });
+document.addEventListener('change', e=>{ const el=e.target;
+  if (el.dataset&&el.dataset.opt){ const k=el.dataset.opt; S.opt[k]=el.type==='checkbox'?el.checked:Math.max(+el.min||0, Math.min(+el.max||1e9, +el.value||0)); if(el.type!=='checkbox') el.value=S.opt[k]; save(); return; }
+  if (el.dataset&&el.dataset.cons){ const k=el.dataset.cons; S.cd[k]=(k==='type'||k==='who')?el.value:+el.value; if(k==='t0'&&S.cd.t1<=S.cd.t0) S.cd.t1=S.cd.t0+1; if(k==='t1'&&S.cd.t1<=S.cd.t0) S.cd.t0=S.cd.t1-1; const note=($('cons-note')||{}).value; render(true); if(note&&$('cons-note')) $('cons-note').value=note; return; }
+  if (el.dataset&&el.dataset.entsel!==undefined&&DIMOF[S.view]){ S[DIMOF[S.view]]=el.value; return render(); }
+  const k=el.dataset&&el.dataset.edit; if(!k) return; const s=sess()[+el.dataset.sid];
+  if (k==='d') return moveTo(s, +el.value, s.t);
+  if (k==='t') return moveTo(s, s.d, +el.value);
+  if (k==='r'){ applyChange(s, {d:s.d,t:s.t,m:s.m,r:el.value}); render(true); report(s,'Terem átállítva'); } });
+$('loadf').addEventListener('change', async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{ const obj=JSON.parse(await f.text()); if(!obj||typeof obj!=='object'||(!obj.opt&&!obj.bea&&!obj.cons)) throw 0;
+    if(obj.made!==D.made) toast('A fájl más órarendváltozathoz készült, ezért csak az illeszkedő módosítások töltődnek be', 4000);
+    const n=loadEdits(obj); E.at=Date.now(); persist(); render(true); toast(`${n} módosítás betöltve`); }
+  catch(x){ toast('Ez a fájl nem a böngésző módosításfájlja'); } });
+
+/* ---------- optimalizáló a böngészőben ---------- */
+// Ugyanazt a célfüggvényt használja, mint a felhőben futó CP-SAT modell (solve.py), de helyi kereséssel (szimulált hűtés) javít a mostani állapoton.
+const OPTDEF = {stab:300, day:100, span:6, over8:5, over10:25, tday:15, pref:150, ksat:2, online:2, samewk:8, target:50, hardpref:true, lock:true, secs:20};
+const OPTSPEC = [
+  ['day','Tanítási nap','Ennyibe kerül minden nap, amikor egy évfolyamnak be kell jönnie vagy be kell jelentkeznie. Ez a legfontosabb cél: kevesebb nap.'],
+  ['span','Nap hossza','Az évfolyam napjának minden tanórája az első óra kezdetétől az utolsó végéig, a lyukasórákkal együtt.'],
+  ['over8','8 tanóra feletti óra','Pótdíj minden tanóráért, amellyel egy nap túllépi a 8 tanórát.'],
+  ['over10','10 tanóra feletti óra','További pótdíj a 10 tanóra feletti órákért.'],
+  ['tday','Oktatói nap','Ennyibe kerül minden nap, amikor egy oktatónak órája van.'],
+  ['samewk','Ugyanaz a tárgy egy hétvégén','Büntetés, ha egy tárgy két egymást követő alkalma ugyanannak a hétvégének a péntekére és szombatjára esik.'],
+  ['ksat','Kötelező tárgy pénteken','Enyhe terelés: a kötelező tárgyak lehetőleg szombatra kerüljenek.'],
+  ['online','Eltérés az online célaránytól','Évfolyamonként minden tanóra eltérés a célaránytól.'],
+  ['pref','Oktatói napigény megsértése','Csak akkor számít, ha a napigény nem kemény feltétel.']];
+function makeOptimizer(P){
+  const S=P.sessions, n=S.length, ND=P.ND, W=P.W, NR=P.nRoom;
+  const tea=new Int32Array(P.nTea*ND), coh=new Int32Array(P.nCoh*ND), room=new Int32Array(Math.max(1,NR)*ND);
+  const cm=[new Int16Array(P.nCoh*ND), new Int16Array(P.nCoh*ND)], tmc=[new Int16Array(P.nTea*ND), new Int16Array(P.nTea*ND)];
+  const inp=new Float64Array(P.nCoh), tot=new Float64Array(P.nCoh), placed=new Uint8Array(n);
+  let total=0, best=Infinity, bestSnap=null, iters=0, init=0, T=1;
+  for (const s of S) for (const c of s.h) tot[c]+=s.l;
+  const maskOf=(t,l)=>((1<<l)-1)<<t;
+  function dayCost(mask){ if(!mask) return 0; const lo=31-Math.clz32(mask&-mask), hi=31-Math.clz32(mask), sp=hi-lo+1;
+    return W.day+W.span*sp+W.over8*Math.min(4,Math.max(0,sp-8))+W.over10*Math.min(2,Math.max(0,sp-10)); }
+  const devCost=c=>W.online*2*Math.abs(inp[c]-tot[c]*(1-P.target/100));
+  const TB=P.tblk, CB=P.cblk, RB=P.rblk, DB=P.dblk;   // eseti korlátozások: foglalt sávok oktatónként, évfolyamonként, termenként, mindenkinek
+  function sessCost(s){ const sat=s.d&1; let c=(s.p===0)?(sat?W.pref:0):(s.p===1)?(sat?0:W.pref):((s.K&&!sat)?W.ksat:0);
+    if(W.stab){ if(s.d!==s.d0||s.t!==s.t0) c+=W.stab; if(s.m!==s.m0) c+=W.stab*0.5; }   // minimális változtatás: minden elmozdítás költség
+    return c; }
+  const pairCost=(a,b)=>(placed[a.i]&&placed[b.i]&&(a.d>>1)===(b.d>>1)&&a.d!==b.d)?W.samewk:0;
+  function add(s){ const mask=maskOf(s.t,s.l), d=s.d; placed[s.i]=1;
+    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x]); coh[x]|=mask; total+=dayCost(coh[x]); cm[s.m][x]++; if(s.m){ total-=devCost(c); inp[c]+=s.l; total+=devCost(c); } }
+    const x=s.o*ND+d; if(!tea[x]) total+=W.tday; tea[x]|=mask; tmc[s.m][x]++; if(s.r>=0) room[s.r*ND+d]|=mask;
+    total+=sessCost(s); if(s.prev>=0) total+=pairCost(S[s.prev],s); if(s.next>=0) total+=pairCost(s,S[s.next]); }
+  function remove(s){ const mask=maskOf(s.t,s.l), d=s.d;
+    total-=sessCost(s); if(s.prev>=0) total-=pairCost(S[s.prev],s); if(s.next>=0) total-=pairCost(s,S[s.next]);
+    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x]); coh[x]&=~mask; total+=dayCost(coh[x]); cm[s.m][x]--; if(s.m){ total-=devCost(c); inp[c]-=s.l; total+=devCost(c); } }
+    const x=s.o*ND+d; tea[x]&=~mask; tmc[s.m][x]--; if(!tea[x]) total-=W.tday; if(s.r>=0) room[s.r*ND+d]&=~mask; placed[s.i]=0; }
+  // megengedett-e az s alkalom a (d,t) helyen; ha igen, [forma, terem]
+  function feas(s,d,t,wantM){
+    if(!((s.allow>>d)&1) || t<s.ws || t+s.l>12) return null;
+    if(s.prev>=0&&placed[s.prev]&&S[s.prev].d>=d) return null; if(s.next>=0&&placed[s.next]&&S[s.next].d<=d) return null;
+    const mask=maskOf(t,s.l); if((tea[s.o*ND+d]|TB[s.o*ND+d]|DB[d])&mask) return null;
+    let need=-1; { const x=s.o*ND+d; if(tmc[1][x]>0) need=1; if(tmc[0][x]>0){ if(need===1) return null; need=0; } }
+    for (const c of s.h){ const x=c*ND+d; if((coh[x]|CB[x])&mask) return null; if(cm[1][x]>0){ if(need===0) return null; need=1; } if(cm[0][x]>0){ if(need===1) return null; need=0; } }
+    let m=need>=0?need:(s.rm>=0?s.rm:wantM); if(s.rm>=0&&m!==s.rm) return null;
+    let r=-1; if(m===1){ if(s.r0>=0&&!((room[s.r0*ND+d]|RB[s.r0*ND+d])&mask)&&s.rooms.includes(s.r0)) r=s.r0; else { for (const q of s.rooms) if(!((room[q*ND+d]|RB[q*ND+d])&mask)){ r=q; break; } } if(r<0) return null; }
+    return [m,r]; }
+  function bestSpot(s,days){ let bc=Infinity, bd=-1, bt=0, bm=0, br=-1; const wm=s.m;
+    for (const d of days) for (let t=0;t+s.l<=12;t++){ const f=feas(s,d,t,wm); if(!f) continue; s.d=d; s.t=t; s.m=f[0]; s.r=f[1]; add(s); const c=total+Math.random()*0.01; remove(s); if(c<bc){ bc=c; bd=d; bt=t; bm=f[0]; br=f[1]; } }
+    return bd<0?null:[bd,bt,bm,br]; }
+  const allDays=Array.from({length:ND},(_,d)=>d);
+  const orig=S.map(s=>[s.d,s.t,s.m,s.r]);
+  function reset(){ tea.fill(0); coh.fill(0); room.fill(0); cm[0].fill(0); cm[1].fill(0); tmc[0].fill(0); tmc[1].fill(0); inp.fill(0); placed.fill(0); total=0;
+    S.forEach((s,i)=>{ s.d=orig[i][0]; s.t=orig[i][1]; s.m=orig[i][2]; s.r=orig[i][3]; }); }
+  // Mi áll az s alkalom útjában a (d,t) helyen m formával? null, ha a hely semmiképp sem jó, vagy rögzített alkalom foglalja.
+  function blockers(s,d,t,m){ if(!((s.allow>>d)&1) || t<s.ws || t+s.l>12) return null; const out=[], e=t+s.l, mk=maskOf(t,s.l);
+    if((TB[s.o*ND+d]|DB[d])&mk) return null; for (const c of s.h) if(CB[c*ND+d]&mk) return null;
+    if(s.prev>=0&&placed[s.prev]&&S[s.prev].d>=d) out.push(S[s.prev]); if(s.next>=0&&placed[s.next]&&S[s.next].d<=d) out.push(S[s.next]);
+    for (const b of S){ if(!placed[b.i]||b.d!==d||b===s) continue; if(b.o!==s.o&&!b.h.some(c=>s.h.includes(c))) continue; if(b.m!==m||(b.t<e&&t<b.t+b.l)) out.push(b); }
+    if(m===1){ let bestR=null; for (const q of s.rooms){ if(RB[q*ND+d]&mk) continue; const occ=S.filter(b=>placed[b.i]&&b!==s&&b.d===d&&b.r===q&&b.t<e&&t<b.t+b.l&&!out.includes(b)); if(occ.some(b=>b.locked)) continue; if(!bestR||occ.length<bestR.length) bestR=occ; if(!occ.length) break; } if(!bestR) return null; out.push(...bestR); }
+    return out.some(b=>b.locked)?null:[...new Set(out)]; }
+  // Kiinduló állapot: a rögzített alkalmak a helyükön maradnak; ami a mostani helyén szabálytalan, új helyet kap.
+  // Ha nincs szabad hely, az alkalom kiszorítja az útjában álló, nem rögzített alkalmakat, és azok kerülnek sorra (kiszorítási lánc).
+  let relaxed=false;
+  // Előbb a szigorú szabályokkal próbálkozunk; ha így nincs megoldás, az oktatói péntek/szombat igény puhává válik (költséggel), és ezt jelezzük.
+  function start(){ let err=tryStart(3000); if(!err) return null; if(P.hardpref){ for (const s of S) s.allow=s.allow2; relaxed=true; for(let k=0;k<2&&err;k++) err=tryStart(4000); } return err; }
+  function tryStart(maxGuard){ reset(); const queue=[];
+    for (const s of S) if(s.locked){ s.r0=s.r; add(s); }
+    for (const s of S){ if(s.locked) continue; s.r0=s.r; const cd=s.d, ct=s.t, cmode=s.m, cr=s.r, f=feas(s,cd,ct,cmode);
+      if(f&&f[0]===cmode){ s.r=f[1]; add(s); } else { s.d=cd; s.t=ct; s.m=cmode; s.r=cr; queue.push(s); } }
+    queue.sort((x,y)=>(x.rooms.length-y.rooms.length)||(y.l-x.l)); let guard=0; const ej=new Uint16Array(n);   // ej: hányszor szorítottuk már ki (a körbejárás ellen)
+    while(queue.length){ const s=queue.shift(); if(++guard>maxGuard) return 'Nem találtam megengedett helyet ennek az alkalomnak: '+s.label;
+      const b=bestSpot(s,allDays); if(b){ s.d=b[0]; s.t=b[1]; s.m=b[2]; s.r=b[3]; add(s); continue; }
+      let pick=null; const modes=s.rm>=0?[s.rm]:[0,1];
+      for (let d=0;d<ND;d++) for (let t=0;t+s.l<=12;t++) for (const m of modes){ const bl=blockers(s,d,t,m); if(!bl) continue; const sc=bl.reduce((x,b)=>x+1+b.l*0.05+ej[b.i]*ej[b.i]*0.7,0)+Math.random()*1.5; if(!pick||sc<pick.sc) pick={d,t,m,bl,sc}; }
+      if(!pick) return 'Nem találtam megengedett helyet ennek az alkalomnak: '+s.label;
+      for (const b of pick.bl){ remove(b); ej[b.i]++; queue.push(b); }
+      const f=feas(s,pick.d,pick.t,pick.m); if(!f||f[0]!==pick.m){ queue.push(s); continue; }
+      s.d=pick.d; s.t=pick.t; s.m=f[0]; s.r=f[1]; add(s); }
+    init=total; snap(); return null; }
+  function snap(){ best=total; bestSnap=S.map(s=>[s.d,s.t,s.m,s.r]); }
+  const free=S.filter(s=>!s.locked);
+  function step(){ iters++; const s=free[(Math.random()*free.length)|0]; const od=s.d, ot=s.t, om=s.m, or=s.r, before=total;
+    remove(s); const u=Math.random(); let days;
+    if(u<0.06 && s.rm<0){ // forma váltása ugyanott
+      const f=feas(s,od,ot,1-om); if(f&&f[0]!==om){ s.m=f[0]; s.r=f[1]; add(s); return accept(s,od,ot,om,or,before); } s.m=om; s.r=or; add(s); return; }
+    if(u<0.5){ const c=s.h[(Math.random()*s.h.length)|0]; days=[]; for(let k=0;k<3;k++){ const d=(Math.random()*ND)|0; if(coh[c*ND+d]) days.push(d); } if(!days.length) days=[(Math.random()*ND)|0]; }
+    else if(u<0.62) days=[od]; else days=[(Math.random()*ND)|0, (Math.random()*ND)|0];
+    const b=bestSpot(s,days);
+    if(!b||(b[0]===od&&b[1]===ot&&b[2]===om)){ s.d=od; s.t=ot; s.m=om; s.r=or; add(s); return; }
+    s.d=b[0]; s.t=b[1]; s.m=b[2]; s.r=b[3]; add(s); accept(s,od,ot,om,or,before); }
+  function accept(s,od,ot,om,or,before){ const delta=total-before;
+    if(delta<=0 || Math.random()<Math.exp(-delta/T)){ if(total<best-1e-9) snap(); return; }
+    remove(s); s.d=od; s.t=ot; s.m=om; s.r=or; add(s); }
+  return { start, run(ms, frac){ T=P.T0*Math.pow(0.4/P.T0, Math.min(1,frac)); const end=Date.now()+ms; if(!free.length) return; while(Date.now()<end){ for(let k=0;k<200;k++) step(); } },
+    info:()=>({best, init, iters, cur:total, relaxed}), result:()=>bestSnap };
+}
+function buildProblem(mode){
+  const L=D.versions.opt, o=S.opt, teaIx={}, cohIx={}, roomIx={}; let nT=0;
+  COHS.forEach((c,i)=>cohIx[c]=i); D.rooms.forEach((r,i)=>roomIx[r[0]]=i);
+  const byRow={}; L.forEach(s=>{ (byRow[s.row]=byRow[s.row]||[]).push(s); });
+  const prev={}, next={}; for (const r in byRow){ const v=byRow[r].sort((a,b)=>a.k-b.k); v.forEach((s,j)=>{ prev[s.i]=j?v[j-1].i:-1; next[s.i]=j<v.length-1?v[j+1].i:-1; }); }
+  const sessions=L.map(s=>{ if(!(s.o in teaIx)) teaIx[s.o]=nT++; let allow=0, allow2=0;
+    for(let d=0;d<D.dates.length;d++){ const dt=D.dates[d]; let ok=!s.b.includes(dt);
+      if(s.fx) ok=dt===s.fx; else if(o.hardpref&&(s.p==='péntek'||s.p==='szombat')) ok=ok&&((s.p==='péntek')===(d%2===0));
+      if(ok) allow|=(1<<d); if(s.fx?dt===s.fx:!s.b.includes(dt)) allow2|=(1<<d); }
+    const save=[S.ver]; S.ver='opt'; const rooms=roomsFor(s).map(r=>roomIx[r]); S.ver=save[0];
+    return {i:s.i, label:`${s.n} (${tname(s.o)})`, l:s.l, o:teaIx[s.o], h:s.h.map(c=>cohIx[c]), allow, allow2, ws:(s.ws!=null&&s.ws+s.l<=12)?s.ws:0, rm:s.z?1:(s.rm==null?-1:s.rm), rooms,
+      p:s.p==='péntek'?0:s.p==='szombat'?1:-1, K:Object.values(s.y).includes('K'), prev:prev[s.i], next:next[s.i], locked:!!(isPinned(s)||(o.lock&&isMod(s))), d0:s.d, t0:s.t, m0:s.m===1?1:0,
+      d:s.d, t:s.t, m:s.m===1?1:0, r:s.r?roomIx[s.r]:-1}; });
+  const ND=D.dates.length, tblk=new Array(nT*ND).fill(0), cblk=new Array(COHS.length*ND).fill(0), rblk=new Array(D.rooms.length*ND).fill(0), dblk=new Array(ND).fill(0);
+  for (const c of E.cons){ const mk=consMask(c);
+    if(c.type==='all') dblk[c.d]|=mk; else if(c.type==='tea'&&c.who in teaIx) tblk[teaIx[c.who]*ND+c.d]|=mk; else if(c.type==='coh'&&c.who in cohIx) cblk[cohIx[c.who]*ND+c.d]|=mk; else if(c.type==='room'&&c.who in roomIx) rblk[roomIx[c.who]*ND+c.d]|=mk; }
+  return {sessions, ND, hardpref:!!o.hardpref, nTea:nT, nCoh:COHS.length, nRoom:D.rooms.length, target:+o.target, tblk, cblk, rblk, dblk, T0:mode==='min'?6:40,
+    W:{stab:mode==='min'?Math.max(1,+o.stab||300):0, day:+o.day, span:+o.span, over8:+o.over8, over10:+o.over10, tday:+o.tday, pref:+o.pref, ksat:+o.ksat, online:+o.online, samewk:+o.samewk}};
+}
+let optRun=null, lastRun=null;
+function optProgress(msg){ const el=$('optprog'); if(el) el.textContent=msg; }
+function runOpt(mode){
+  if(optRun) return; const P=buildProblem(mode), secs=Math.max(3,Math.min(300,+S.opt.secs||20)), before=Object.assign({},analyze('opt').M);
+  const finish=(res)=>{ optRun=null;
+    if(res.error){ lastRun={error:res.error}; return render(true); }
+    const L=D.versions.opt, batch=[]; res.snap.forEach((x,i)=>{ const s=L[i], ch={d:x[0], t:x[1], m:x[2], r:x[3]>=0?D.rooms[x[3]][0]:''};
+      if(ch.d!==s.d||ch.t!==s.t||ch.m!==s.m||ch.r!==s.r){ batch.push({ver:'opt', i, prev:curOf(s)}); Object.assign(s,ch); if(isMod(s)) E.opt[i]=curOf(s); else delete E.opt[i]; } });
+    if(batch.length){ undo.push({batch}); delete cache.opt; E.at=Date.now(); persist(); }
+    const L2=D.versions.opt, mv=batch.filter(x=>{ const s=L2[x.i]; return s.d!==x.prev.d||s.t!==x.prev.t||s.m!==x.prev.m; });
+    lastRun={mode, before, after:Object.assign({},analyze('opt').M), init:res.init, best:res.best, iters:res.iters, moved:mv.length, rooms:batch.length-mv.length, secs:res.secs, stopped:res.stopped, relaxed:!!res.relaxed,
+      list:mv.slice(0,40).map(x=>{ const s=L2[x.i]; return [s.i, s.n, tname(s.o), placeStr(x.prev), placeStr(s)]; }), more:Math.max(0,mv.length-40)}; render(true);
+    toast(batch.length?`Kész: ${mv.length} alkalom került új helyre${batch.length-mv.length?`, ${batch.length-mv.length} teremcsere`:''}`:(mode==='min'?'Kész: nem kellett változtatni':'Kész: a keresés nem talált jobb beosztást')); };
+  optRun={stop:false, mode}; render(true); optProgress('Indítás…'); const t0=Date.now();
+  const src=`${makeOptimizer.toString()}
+    onmessage=e=>{ if(e.data==='stop'){ self.stopNow=true; return; } const {P,secs}=e.data, O=makeOptimizer(P), err=O.start(); if(err) return postMessage({done:1,error:err});
+      const t0=Date.now(); (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||self.stopNow) return postMessage(Object.assign({done:1,snap:O.result(),secs:el,stopped:!!self.stopNow},O.info()));
+        O.run(120, el/secs); postMessage(Object.assign({el},O.info())); setTimeout(loop,0); })(); };`;
+  const onmsg=d=>{ if(d.done) return finish(d); optProgress(`${Math.round(d.el)} / ${secs} mp · célérték ${Math.round(d.init)} → ${Math.round(d.best)} · ${d.iters.toLocaleString('hu')} lépés`); };
+  try{ const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    optRun.stopFn=()=>w.postMessage('stop'); w.onmessage=e=>{ onmsg(e.data); if(e.data.done) w.terminate(); };
+    w.onerror=()=>{ w.terminate(); inline(); }; w.postMessage({P,secs}); }
+  catch(e){ inline(); }
+  function inline(){ const O=makeOptimizer(buildProblem(mode)), err=O.start(); if(err) return finish({error:err}); let stop=false; optRun.stopFn=()=>{ stop=true; };
+    (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||stop) return finish(Object.assign({snap:O.result(),secs:el,stopped:stop},O.info())); O.run(60, el/secs); onmsg(Object.assign({el},O.info())); setTimeout(loop,10); })(); }
+}
+function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastRun;
+  const num=(k,lab,help,min,max)=>`<tr><td><label for="opt-${k}"><b>${lab}</b></label><div class="hlp">${help}</div></td><td class="num"><input type="number" class="nin" id="opt-${k}" data-opt="${k}" min="${min}" max="${max}" step="1" value="${esc(o[k])}"></td><td class="num dflt">${OPTDEF[k]}</td></tr>`;
+  const row=(lab,k,lower=true,unit='')=>{ const a=r.before[k], b=r.after[k]; if(a==null||b==null) return ''; const d=b-a; return `<tr><td>${lab}</td><td class="num">${a}${unit}</td><td class="num"><b>${b}${unit}</b></td><td class="num">${d?`<span class="tag ${(lower?d<0:d>0)?'ok':'bad'}">${d>0?'+':'−'}${Math.abs(d)}${unit}</span>`:'–'}</td></tr>`; };
+  let res='';
+  if(r&&r.error) res=`<div class="pad"><span class="tag bad">Nem futott le</span> ${esc(r.error)}. Ha rögzített kézi módosítások ütköznek egymással, oldd fel őket, vagy kapcsold ki a rögzítést.</div>`;
+  else if(r) res=`<div class="pad"><p style="margin:0 0 8px">${(r.moved||r.rooms)?`<b>${r.moved} alkalom</b> került új helyre${r.rooms?`, további <b>${r.rooms}</b> csak termet cserélt`:''} (${Math.round(r.secs)} mp${r.stopped?', leállítva':''}). A változás a Módosítások között látszik.${r.relaxed?' <span class="tag bad">Figyelem</span> A korlátozások mellett nem fért el minden alkalom az oktató által kért napon (péntek vagy szombat), ezért a keresés ezt az igényt kivételesen puha feltételként kezelte. Az érintett alkalmakat az Ellenőrzés nézet mutatja.':''}`:(r.mode==='min'?'Nem kellett változtatni: az órarend megfelel a korlátozásoknak.':'A keresés nem talált a mostaninál jobb beosztást ezekkel a súlyokkal.')} ${(r.moved||r.rooms)?'<button class="link" data-act="undo">Az egész futás visszavonása</button>':''}</p>
+    <div class="scroll"><table style="max-width:560px"><thead><tr><th>Mutató</th><th class="num">Előtte</th><th class="num">Utána</th><th class="num">Változás</th></tr></thead><tbody>
+    <tr><td>Célérték (kisebb a jobb)</td><td class="num">${Math.round(r.init)}</td><td class="num"><b>${Math.round(r.best)}</b></td><td class="num">${Math.round(r.best-r.init)?`<span class="tag ok">−${Math.abs(Math.round(r.best-r.init))}</span>`:'–'}</td></tr>
+    ${row('Kemény ütközés','hard')}${row('Évfolyam-nap','cohDays')}${row('Oktatói nap','teaDays')}${row('Lyukasóra','holes')}${row('8 tanóránál hosszabb nap','long8')}${row('10 tanóránál hosszabb nap','long10')}${row('Online arány','online',false,'%')}</tbody></table></div></div>`;
+  const cd=S.cd=Object.assign({type:'room', who:'I1', d:0, t0:0, t1:12}, S.cd||{});
+  const whoList=cd.type==='room'?D.rooms.map(x=>[x[0],`${x[0]} (${x[1]} fő)`]):cd.type==='tea'?entities('tea').map(x=>[x,tname(x)]):cd.type==='coh'?COHS.map(x=>[x,x]):[];
+  if(whoList.length&&!whoList.some(x=>x[0]===cd.who)) cd.who=whoList[0][0];
+  const sel=(k,opts,cur)=>`<select id="cons-${k}" data-cons="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const consRows=E.cons.map(c=>{ const n=D.versions.opt.filter(s=>consHits(s).includes(c)).length; return `<tr><td><b>${esc(consLabel(c))}</b>${c.note?`<div class="hlp">${esc(c.note)}</div>`:''}</td><td>${n?`<span class="tag bad">${n} alkalmat érint</span>`:'<span class="tag ok">nem sért semmit</span>'}</td><td class="num"><button class="link" data-act="consdel" data-id="${esc(c.id)}">Törlés</button></td></tr>`; }).join('');
+  const hit=D.versions.opt.filter(s=>consHits(s).length).length;
+  const moves=(r&&r.list&&r.list.length)?`<div class="pad" style="padding-top:0"><div class="scroll"><table><thead><tr><th>Áthelyezett alkalom</th><th>Oktató</th><th>Honnan</th><th>Hová</th></tr></thead><tbody>${r.list.map(x=>`<tr class="row" data-s="${x[0]}"><td><b>${esc(x[1])}</b></td><td>${esc(x[2])}</td><td>${x[3]}</td><td><b>${x[4]}</b></td></tr>`).join('')}</tbody></table></div>${r.more?`<p class="was">és még ${r.more} alkalom, lásd a Módosítások nézetet.</p>`:''}</div>`:'';
+  return `<div class="vh"><h1>Beállítások</h1><span class="sub">újratervezés, az optimalizáló paraméterei és futtatása</span></div>
+  <section class="card"><h2>Újratervezés eseti korlátozásokkal</h2><div class="pad">
+    <p class="txt">Ha a kész órarendbe utólag akadály kerül (más lefoglalta a termet, egy oktató mégsem ér rá, kiesik egy nap), vedd fel itt korlátozásként. Az érintett órák az Ellenőrzésben hibaként jelennek meg, a rácsokon pedig pirosan csíkozva látszik a tiltott sáv. Az újratervezés a lehető legkevesebb alkalmat mozdítja el: először csak termet cserél, ha az elég.</p>
+    <div class="consform"><div><label for="cons-type">Mire vonatkozik</label>${sel('type',[['room','Terem nem használható'],['tea','Oktató nem ér rá'],['coh','Évfolyam nem ér rá'],['all','Senkinek nem tartható óra']],cd.type)}</div>
+      ${whoList.length?`<div><label for="cons-who">${CONSNAME[cd.type]}</label>${sel('who',whoList,cd.who)}</div>`:''}
+      <div><label for="cons-d">Nap</label>${sel('d',D.dates.map((x,i)=>[i,dShort(i)+' '+DAYN[i%2]]),cd.d)}</div>
+      <div><label for="cons-t0">Ettől</label>${sel('t0',D.slots.map((x,i)=>[i,x]),cd.t0)}</div>
+      <div><label for="cons-t1">Eddig</label>${sel('t1',D.slots.map((x,i)=>[i+1,endT(i)]),cd.t1)}</div>
+      <div style="flex:1 1 180px"><label for="cons-note">Megjegyzés</label><input type="text" id="cons-note" maxlength="200" placeholder="például: kari rendezvény"></div>
+      <div><button class="ibtn" data-act="consadd">Korlátozás felvétele</button></div></div>
+    ${consRows?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Korlátozás</th><th>Hatása a javaslatra</th><th></th></tr></thead><tbody>${consRows}</tbody></table></div>`:'<p class="was" style="margin:10px 0 0">Még nincs eseti korlátozás.</p>'}
+    <div class="runrow" style="margin-top:14px"><button class="pbtn" data-act="runmin" ${run||bea?'disabled':''}>${run?'Fut…':'Újratervezés a legkevesebb változtatással'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
+      <label for="opt-stab">Egy áthelyezés ára</label><input type="number" class="nin" id="opt-stab" data-opt="stab" min="1" max="5000" value="${esc(o.stab)}">
+      <span class="st">${hit?`${hit} alkalom sért korlátozást`:''}</span>${run&&optRun.mode==='min'?'<span id="optprog" class="st" role="status"></span>':''}</div>
+    <p class="was" style="margin:8px 0 0">Minél nagyobb az áthelyezés ára, annál inkább ragaszkodik a gép a mostani órarendhez. A 300-as alapérték három tanítási napnyi megtakarításnál kisebb nyereségért nem mozdít el órát.</p>
+  </div>${r&&r.mode==='min'?res+moves:''}</section>
+  <section class="card"><h2>Teljes újraoptimalizálás a böngészőben</h2><div class="pad">
+    <p class="txt">A gyors újraoptimalizálás itt, a böngészőben fut: a mostani órarendből indul, és az alábbi súlyokkal keres jobb beosztást. A kemény feltételeket végig betartja, és csak akkor változtat, ha jobbat talált. Akár az alkalmak nagy részét is áthelyezheti, ezért az eredményt érdemes átnézni; egy lépésben visszavonható.</p>
+    <div class="runrow"><button class="pbtn" data-act="runopt" ${run||bea?'disabled':''}>${run?'Fut…':'Újraoptimalizálás indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
+      <label for="opt-secs">Futási idő (mp)</label><input type="number" class="nin" id="opt-secs" data-opt="secs" min="3" max="300" value="${esc(o.secs)}">
+      ${run&&optRun.mode==='min'?'':'<span id="optprog" class="st" role="status"></span>'}</div>
+    ${bea?'<p class="txt"><span class="tag warn">Csak a javaslaton</span> Az eredeti változatban nincs forma és terem, ezért az optimalizáló csak az optimalizált javaslaton fut. Válts változatot a fejlécben.</p>':''}
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="opt-lock" data-opt="lock" ${o.lock?'checked':''}> A kézi módosítások rögzítve maradnak (az optimalizáló nem mozdítja el őket)</label>
+    <label class="chk" style="margin-top:6px"><input type="checkbox" id="opt-hardpref" data-opt="hardpref" ${o.hardpref?'checked':''}> Az oktatók péntek/szombat igénye kemény feltétel</label>
+  </div>${r&&r.mode==='min'?'':res}</section>
+  <section class="card"><h2>A célfüggvény súlyai</h2><div class="scroll"><table class="opt"><thead><tr><th>Szempont</th><th class="num">Súly</th><th class="num">Alapérték</th></tr></thead><tbody>
+    ${OPTSPEC.map(([k,l,h])=>num(k,l,h,0,1000)).join('')}
+    <tr><td><label for="opt-target"><b>Online célarány (%)</b></label><div class="hlp">Évfolyamonként ennyi legyen az online tanórák aránya. Célérték, nem korlát.</div></td><td class="num"><input type="number" class="nin" id="opt-target" data-opt="target" min="0" max="100" value="${esc(o.target)}"></td><td class="num dflt">${OPTDEF.target}</td></tr>
+  </tbody></table></div><div class="pad"><button class="ibtn" data-act="optdefaults">Alapértékek visszaállítása</button> <button class="ibtn" data-act="saveopt">Beállítások mentése fájlba</button>
+    <p class="txt" style="margin-top:10px">A nagyobb súly fontosabb szempontot jelent. Ha például rövidebb napokat szeretnél akár több tanítási nap árán is, emeld a „8 tanóra feletti óra” súlyát, vagy csökkentsd a „Tanítási nap” súlyát.</p></div></section>
+  <section class="card"><h2>Teljes optimalizálás a saját gépen</h2><div class="pad txt">
+    <p>A teljes megoldó (Google OR-Tools CP-SAT) Python-program, böngészőből nem indítható, de a saját gépeden egy indítófájllal futtatható. Mentsd a beállításokat fájlba (a gomb a súlyok alatt van) a <b>helyi_optimalizalo</b> mappába, majd indítsd el ott a <b>futtat.bat</b> fájlt (teljes optimalizálás, 10 perc) vagy az <b>ujratervez.bat</b> fájlt (újratervezés a legkevesebb változtatással, 3 perc). A fájl a Letöltések mappában is maradhat, a program a legfrissebbet megtalálja. A fájl a súlyokon kívül a mostani órarendet, az eseti korlátozásokat és a rögzített órákat is tartalmazza. A futás néhány percig tart, a végén megnyílik a böngésző az új órarenddel.</p>
+    <p>A böngészős újraoptimalizálás ugyanazt a célfüggvényt használja, és a mostani órarendből indulva keres jobbat. Kézi módosítások utáni rendrakásra és a súlyok kipróbálására való. Néhány szabálytalanságot magától kijavít, de ha a feltételek alapjaiban változnak, a teljes futásra van szükség.</p></div></section>
+  <section class="card"><h2>Hogyan működik az optimalizáló?</h2><div class="pad txt">
+    <p><b>Mit dönt el.</b> Minden alkalomhoz (egy tárgy egy oktatóval tartott, összefüggő blokkja) három dolgot választ: a napot a 13 hétvége 26 napja közül, a kezdő tanórát a napi 12 sávból, és azt, hogy online vagy személyes legyen. A személyes alkalmak termet is kapnak.</p>
+    <p><b>Amit mindig betart (kemény feltételek).</b></p>
+    <ul><li>Egy oktatónak és egy évfolyamnak egyszerre csak egy órája lehet.</li><li>Az oktató kizárt napjaira nem kerül óra, a rögzített napok a helyükön maradnak.</li><li>Egy évfolyam egy napja vagy teljesen online, vagy teljesen személyes. Ugyanez igaz az oktatókra: egy oktatónak sem lehet egy napon online és személyes órája is.</li><li>A zárthelyi (ZH) alkalmak mindig személyesek.</li><li>Egy nap legfeljebb 12 tanóra (8:00–18:30).</li><li>Egy tárgy alkalmai az oktató által megadott sorrendben követik egymást.</li><li>Személyes alkalomhoz kell megfelelő típusú, elég nagy, szabad terem; a speciális laborokban egyszerre egy óra lehet.</li></ul>
+    <p><b>Amit javítani próbál (célfüggvény).</b> A fenti táblázat szempontjait súlyozva összeadja, és ezt az összeget csökkenti. A legnagyobb súlya a tanítási napok számának van, ezért inkább hosszabb napokat ad, ha így kevesebbszer kell bejönni.</p>
+    <p><b>A teljes megoldó (CP-SAT)</b> a feltételeket matematikai modellként írja fel, és módszeresen bejárja a lehetőségeket: közben alsó korlátot is számol, vagyis tudja, legfeljebb mennyivel lehetne még jobb az eredmény. A termeket második lépésben osztja ki.</p>
+    <p><b>A böngészős gyors változat</b> helyi keresés (szimulált hűtés): véletlenszerűen kiválaszt egy alkalmat, megkeresi neki a legjobb megengedett helyet néhány napon, és a cserét elfogadja, ha javít. Eleinte kisebb rontást is megenged, hogy ne ragadjon be, a futás végére már csak a javításokat. A legjobb talált állapotot adja vissza.</p>
+    <p><b>Újratervezés.</b> Eseti korlátozásoknál a cél kiegészül egy taggal: minden elmozdított óra költség. Előbb a szabálytalanná vált órák kapnak új helyet (ha kell, más, nem rögzített órákat kiszorítva), utána a keresés igyekszik minél több órát visszatenni az eredeti helyére.</p>
+    <p><b>Feltevések.</b> A választható tárgyak létszámát fél évfolyammal számoljuk; az 51 főnél nagyobb géptermi tárgyak online mennek; a becsült létszámok az őszi Neptun-adatokból származnak. A részletek az Ellenőrzés nézet alján olvashatók.</p></div></section>`;
+}
+
+/* ---------- súgó ---------- */
+const INTRO = [
+  ['Üdv az órarend-böngészőben','Itt a levelező tagozat 2026/27. tavaszi órarendjét nézheted meg, szűrheted és kézzel igazíthatod. Ez a rövid bevezető öt lépésben megmutatja a lényeget.'],
+  ['Nézetek','A fejléc menüjében váltasz nézetet. Az <b>Évfolyam</b>, <b>Oktató</b> és <b>Terem</b> egy-egy féléves rácsot mutat, a <b>Hétvége</b> egy hétvége összes óráját, a <b>Lista</b> táblázatot ad, az <b>Áttekintés</b> a teljes félév terhelését.'],
+  ['Szűrés és részletek','A bal oldali szűrők minden nézetre hatnak: a rácsokban a nem illő órák elhalványulnak. Bármelyik órára kattintva jobb oldalt megnyílnak a részletei, a tárgy összes alkalmával.'],
+  ['Szerkesztés','A <b>Szerkesztés</b> gomb bekapcsolása után az órák egérrel áthúzhatók. Húzás közben a zöld sáv szabad helyet, a piros csíkozás ütközést jelez. Minden lépés visszavonható (Ctrl+Z), a változtatások maguktól mentődnek.'],
+  ['Ellenőrzés, beállítások, súgó','Az <b>Ellenőrzés</b> felsorolja az ütközéseket. A <b>Beállítások</b> alatt az optimalizáló súlyai állíthatók, és újra is futtatható. A részletes leírást bármikor megtalálod a <b>Súgó</b> menüpontban.']];
+let introStep=-1;
+function introHtml(){ const [h,b]=INTRO[introStep], last=introStep===INTRO.length-1;
+  return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="intro-h"><div class="mbox"><div class="mstep">${introStep+1} / ${INTRO.length}</div><h2 id="intro-h">${h}</h2><p>${b}</p>
+    <div class="mbtn"><button class="link" data-act="introskip">Kihagyás</button><span class="sp"></span>${introStep?'<button class="ibtn" data-act="introprev">Vissza</button>':''}<button class="pbtn" data-act="${last?'introskip':'intronext'}">${last?'Kezdjük':'Tovább'}</button></div></div></div>`; }
+function introRender(){ let el=$('intro'); if(introStep<0){ if(el) el.remove(); return; } if(!el){ el=document.createElement('div'); el.id='intro'; document.body.appendChild(el); } el.innerHTML=introHtml(); const b=el.querySelector('.pbtn'); if(b) b.focus(); }
+function viewHelp(){ const sec=(id,h,body)=>`<section class="card" id="h-${id}"><h2>${h}</h2><div class="pad txt">${body}</div></section>`;
+  return `<div class="vh"><h1>Súgó</h1><span class="sub">kézikönyv az órarend-böngészőhöz</span><div class="nav"><button class="ibtn" data-act="introstart">Bevezető újranézése</button></div></div>
+  ${sec('mire','Mire való?',`<p>A felület a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatának 2026/27. tavaszi órarendjét mutatja. Két változat van benne, a fejlécben válthatsz köztük:</p><ul><li><b>Optimalizált javaslat:</b> a számítógépes optimalizáló eredménye, formával (online vagy személyes) és teremmel.</li><li><b>Eredeti változat (12. 17.):</b> a tanulmányi referens órarendje, ahogy a táblázatokban állt. Ebben még nincs forma és terem.</li></ul><p>Az órarend megnézhető, szűrhető, kézzel módosítható, ellenőrizhető, és újra is optimalizálható.</p>`)}
+  ${sec('nezetek','Nézetek',`<ul><li><b>Áttekintés:</b> a fő mutatók a két változat összevetésével, alatta féléves terhelési térkép. Egy cella az aznapi tanórák számát mutatja; kattintásra megnyílik az adott évfolyam, oktató vagy terem órarendje.</li><li><b>Évfolyam, Oktató, Terem:</b> féléves rács. Az oszlopok a hétvégék, felül a péntekek, alul a szombatok, a sorok a tanórák 8:00-tól 18:30-ig. Azt, hogy kinek az órarendjét látod, a cím melletti legördülő listában, a ‹ › gombokkal vagy a bal oldali listában választod ki. A rács alatt a tárgyak táblázata áll.</li><li><b>Hétvége:</b> egy hétvége két napja, egymás mellett az összes évfolyam, oktató vagy terem. Jó arra, hogy lásd, mi fut párhuzamosan.</li><li><b>Lista:</b> minden alkalom táblázatban. A fejlécre kattintva rendezhető, a „Másolás táblázatként” gombbal Excelbe illeszthető.</li><li><b>Ellenőrzés:</b> az ütközések és figyelmeztetések listája. Egy sorra kattintva megnyílik az érintett alkalom.</li><li><b>Módosítások:</b> a kézzel vagy újraoptimalizálással áthelyezett alkalmak, egyenként visszaállíthatók.</li><li><b>Beállítások:</b> az optimalizáló súlyai, újrafuttatása és működésének leírása.</li></ul>`)}
+  ${sec('szures','Szűrés és keresés',`<p>A bal oldali <b>Szűrők</b> minden nézetre hatnak. Kis képernyőn a „Szűrők” sorra kattintva nyithatók le.</p><ul><li><b>Keresés:</b> tárgynév, tárgykód, oktató neve vagy monogramja, terem, évfolyam. Több szó esetén mindnek szerepelnie kell.</li><li><b>Képzés:</b> egy vagy több képzés kijelölése.</li><li><b>Forma, tárgytípus, nap:</b> online vagy személyes; kötelező vagy választható; péntek vagy szombat.</li><li><b>Csak ZH-alkalmak:</b> a zárthelyik kiemelése.</li></ul><p>A rácsokban a szűrőn kívüli órák nem tűnnek el, csak elhalványulnak, hogy a környezetük látszódjon. A listában és a terhelési térképen csak a szűrőnek megfelelők számítanak. A „Szűrők törlése” mindent visszaállít.</p>`)}
+  ${sec('jelek','Jelmagyarázat',`<ul><li><span class="tag inp">sötétkék</span> személyes óra, a teremmel.</li><li><span class="tag onl">világos türkiz</span> online óra.</li><li><span class="tag unk">szürkéskék</span> az eredeti változat órái, ahol nincs megadva forma.</li><li><i class="zh" style="margin:0">ZH</i> zárthelyi.</li><li>Zöld pötty az óra sarkában: kézzel vagy újraoptimalizálással áthelyezett alkalom.</li><li>A nap fejlécében álló „online” vagy „személyes” címke az évfolyam aznapi formáját mutatja; a „kevert” hibát jelez. Egy évfolyamnak és egy oktatónak sem lehet egy napon online és személyes órája is, a ZH-k pedig mindig személyesek.</li><li>A „Színezés” kapcsolóval tárgyanként eltérő árnyalat is kérhető.</li></ul><p>Az óra rövid neve mellett évfolyamrácsban az oktató monogramja és a terem, oktatói rácsban az évfolyamok állnak. A teljes név az egérmutatót fölé tartva és a részletekben látszik.</p>`)}
+  ${sec('reszletek','Egy óra részletei',`<p>Bármelyik órára kattintva jobb oldalt megnyílik a részletpanel: időpont, oktató, évfolyamok (kötelező vagy választható), forma, terem és férőhely, becsült létszám, az oktató napigénye és kizárt napjai, a kapcsolódó ütközések, végül a tárgy összes alkalma. A kék, aláhúzott nevekre kattintva átugorhatsz az oktató, az évfolyam vagy a terem órarendjére. Bezárás: ✕ vagy Esc.</p>`)}
+  ${sec('szerk','Szerkesztés',`<ol><li>Kapcsold be a fejlécben a <b>Szerkesztés</b> gombot. Megjelenik a szerkesztősáv a fő mutatókkal.</li><li><b>Húzd</b> az órát új helyre az Évfolyam, Oktató, Terem vagy Hétvége nézetben. Húzás közben minden lehetséges kezdőhely színt kap: <b>zöld</b> = ütközés nélkül elfér, <b>türkiz csíkos</b> = puha jelzés (például választható tárgy ütközik, vagy nem az oktató által kért nap), <b>piros csíkos</b> = kemény ütközés. A szaggatott keret ki is írja az okot.</li><li>Vagy <b>kattints</b> az órára: a részletpanelben listából választhatsz napot, időpontot, formát és termet, a „Legközelebbi szabad helyek” pedig egy kattintással áthelyez.</li></ol><p>A felület a kemény ütközést okozó helyre is engedi az áthelyezést, csak jelzi: a döntés a tiéd. Ha az új időpontban a terem foglalt, magától másik megfelelő termet választ. Érintőképernyőn a húzás ujjal is működik.</p><p><b>Visszavonás:</b> Ctrl+Z vagy a Visszavonás gomb lépésenként; a Módosítások nézetben egy-egy alkalom vagy minden visszaállítható az eredetire.</p>`)}
+  ${sec('mentes','Mentés és megosztás',`<ul><li>A módosítások <b>maguktól mentődnek</b>. A szerkesztősáv jobb oldalán látod, hová: a laphoz (ilyenkor más eszközön is megnyílnak) vagy csak ebbe a böngészőbe.</li><li><b>Módosítások fájlba:</b> a változtatások kimenthetők, és a <b>Betöltés</b> gombbal másik gépen visszatölthetők. A fájl olvasható formában is tartalmazza, mi honnan hová került.</li><li><b>Órarend CSV-be:</b> a teljes, módosított órarend Excelben megnyitható táblázatként.</li></ul><p>A gépre mentett, önálló HTML-fájl internet nélkül is megnyitható; az ott végzett módosítások abban a böngészőben maradnak, ezért másik gépre a fájlba mentéssel vihetők át.</p>`)}
+  ${sec('opt','Újraoptimalizálás',`<p>A <b>Beállítások</b> nézetben átállíthatod, mi mennyire fontos (például kevesebb tanítási nap vagy rövidebb napok), majd az „Újraoptimalizálás indítása” gombbal a böngésző néhány másodperc alatt jobb beosztást keres. A kézi módosításaid alapból rögzítve maradnak, így a gép csak körülöttük rendez. A futás egy lépésben visszavonható. Ugyanott olvasható az algoritmus rövid leírása is.</p>`)}
+  ${sec('ujfelev','Új félév indítása',`<p>Új félévnél az adatok egyetlen Excel-munkafüzetből töltődnek be. A <b>helyi_optimalizalo</b> mappában lévő <b>felev_adatok.xlsx</b> a mostani félév adataival kitöltött minta: ezt kell átírni.</p><ol><li><b>Naptár</b> lap: a tanítási napok, hétvégénként egy péntek és egy szombat. A kieső hétvégék kimaradnak.</li><li><b>Évfolyamok</b> lap: minden évfolyam a becsült létszámával. Új szak vagy évfolyam itt kap sort.</li><li><b>Termek</b> lap: terem, férőhely, típus (előadó, gépterem, speciális).</li><li><b>Oktatók</b> lap: monogram, név, és a napok, amikor nem ér rá.</li><li><b>Tárgyak</b> lap: soronként egy tárgy egy oktatóval. Évfolyamok és típus (például MI BSc 2:K; PI BSc 2:KV), órabontás (például 6+6+4ZH), forma, terem, napigény, rögzített napok. Ezt az oktatói kitöltésekből kell összeállítani.</li><li>Indítsd el a <b>betolt.bat</b> fájlt. Először ellenőriz: ha hibát talál (ismeretlen oktató vagy évfolyam, hibás órabontás, el nem férő óraszám), felsorolja, és semmit sem változtat. Ha minden rendben, megerősítést kér, a régi adatkészletet és órarendet archiválja, majd elkészíti az első órarendet, és megnyitja a böngészőben.</li><li>A megnyílt felületen finomíts: Ellenőrzés, kézi áthelyezés, rögzítés, súlyok, majd a Beállítások nézetben újraoptimalizálás, vagy mentett beállításokkal újra <b>futtat.bat</b>.</li></ol><p><b>Év közbeni változás.</b> Új tárgyat, új oktatót vagy új évfolyamot az <b>Igények</b> nézet „+ Új tárgy” gombjával is felvehetsz, meglévő tárgynál pedig a Szerkesztés gombbal cserélhető az oktató, írható át az órabontás, vagy törölhető a tárgy. Ha sok a változás, egyszerűbb a munkafüzetet átírni és újra betölteni. Új terem csak a munkafüzetben vehető fel.</p><p>A betöltés után a régi félévhez mentett beállításfájlokat a program felismeri és kihagyja.</p>`)}
+  ${sec('igenyek','Oktatói igények megtekintése és szerkesztése',`<p>Az <b>Igények</b> nézet tárgyanként mutatja, mit kért az oktató: az órabontást (a sötét blokk a ZH), a formát, a termet, a napigényt, a tiltott és a rögzített napokat, és azt, hogy a javaslat teljesíti-e.</p><ol><li>A sor végén a <b>Szerkesztés</b> gomb megnyitja az űrlapot.</li><li>Az órabontásban állítsd az alkalmak hosszát, jelöld a ZH-t, adj hozzá vagy törölj alkalmat, és ha kell, rögzíts napot.</li><li>Állítsd be a formát, a termet és a napigényt, a tiltott napokat pedig kattintással jelöld ki.</li><li><b>Mentés</b> után az órarend rögtön ellenőrzi az új igényt. Az új alkalom az első szabad, szabályos helyre kerül. Ha kemény hiba keletkezik, a Beállítások nézet újratervezése a legkevesebb mozgatással rendbe teszi.</li></ol><p>A módosított igény a többi változtatással együtt mentődik, bekerül a beállításfájlba, így a helyi optimalizáló is ezzel számol. Az eredeti igény soronként visszaállítható.</p>`)}
+  ${sec('ujraterv','Újratervezés, ha közbejön valami',`<p>Kész órarendnél is előfordul, hogy egy termet más lefoglal, egy oktató mégsem ér rá, vagy kiesik egy nap. Ilyenkor:</p><ol><li>A <b>Beállítások</b> nézet tetején vedd fel az akadályt eseti korlátozásként (terem, oktató, évfolyam vagy mindenki; nap és időszak).</li><li>A táblázat rögtön megmutatja, hány órát érint. Az érintett órák az Ellenőrzésben hibaként szerepelnek, a rácsokon a tiltott sáv pirosan csíkozott.</li><li>Az <b>Újratervezés a legkevesebb változtatással</b> gomb megkeresi azt a megoldást, amely a legkevesebb órát mozdítja el. Ha elég termet cserélni, csak azt teszi. Az eredmény alatt felsorolja, mi honnan hová került, és egy lépésben visszavonható.</li></ol><p>Ha egy órát semmiképp nem szeretnél elmozdítani, szerkesztés módban kattints rá, és válaszd a <b>Rögzítés ezen a helyen</b> gombot. A rögzített órát pontozott keret jelzi. A korlátozások és a rögzítések a módosításokkal együtt mentődnek.</p>`)}
+  ${sec('ablak','Több ablak, több monitor',`<p>A fejléc <b>Új ablak</b> gombja második ablakot nyit, amelyet áthúzhatsz a másik monitorra. A két ablakban más-más nézet lehet nyitva, például balra egy évfolyam, jobbra az oktató órarendje vagy az Ellenőrzés. Az ablakok összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik, és ha az egyikben egy órára kattintasz, a másik is arra az órára ugrik.</p><p>Ha a böngésző nem engedi az új ablakot megnyitni, nyisd meg kézzel ugyanazt az oldalt egy másik ablakban. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.</p>`)}
+  ${sec('helyi','Futtatás Claude nélkül',`<p>A böngésző minden funkciója önállóan működik: megtekintés, szűrés, szerkesztés, ellenőrzés, újratervezés és a böngészős optimalizálás is. A gépre mentett HTML-fájl internet nélkül is megnyitható.</p><p>A teljes, alaposabb optimalizáló a <b>helyi_optimalizalo</b> mappából indítható a saját gépen: a Beállítások nézetben mentsd fájlba a beállításokat ebbe a mappába, majd indítsd el a <b>futtat.bat</b> fájlt. Az első indítás telepíti a szükséges Python-csomagokat, a futás végén pedig megnyílik a böngésző az új órarenddel. A részletek a mappa OLVASSEL.txt fájljában vannak.</p>`)}
+  ${sec('gyik','Gyakori kérdések',`<p><b>Miért halvány néhány óra?</b> Aktív szűrő van. Kattints a „Szűrők törlése” linkre.</p><p><b>Miért üres a Terem nézet?</b> Az eredeti változatban nincs teremkiosztás. Válts az optimalizált javaslatra.</p><p><b>Miért nem tudok húzni?</b> A Szerkesztés gomb nincs bekapcsolva.</p><p><b>Mit jelent az „évfolyam-nap”?</b> Egy évfolyam egy tanítási napja. Ha két évfolyam ugyanazon a napon tanul, az két évfolyam-nap.</p><p><b>Mi a lyukasóra?</b> Üres tanóra egy évfolyam napján az első és az utolsó órája között.</p><p><b>Elrontottam valamit, hogyan állítom vissza?</b> A Módosítások nézetben az „Összes visszaállítása” az eredeti állapotot adja vissza.</p>`)}`;
+}
+
+/* ---------- több ablak, több monitor ---------- */
+// Ugyanaz az oldal több ablakban is nyitva lehet (például két monitoron más-más nézettel). A módosítások és a kijelölés azonnal átkerül a többi ablakba.
+const WIN = Math.random().toString(36).slice(2);
+let bc=null; try{ bc=new BroadcastChannel('lev-orarend-sync'); }catch(e){}
+function syncSend(msg){ msg.from=WIN; try{ if(bc) bc.postMessage(msg); }catch(e){} if(msg.k==='sel'){ try{ localStorage.setItem('lev-orarend-sel', JSON.stringify(msg)); }catch(e){} } }
+function syncRecv(msg){ if(!msg||msg.from===WIN) return;
+  if(msg.k==='edits'&&msg.data&&msg.data.made===D.made&&(msg.data.at||0)!==E.at){ loadEdits(msg.data); render(true); }
+  if(msg.k==='sel'&&S.follow!==false){ if(msg.ver&&msg.ver!==S.ver) S.ver=msg.ver; const s=msg.i==null?null:sess()[msg.i]; S.sel=s?s.i:null;
+    if(s){ const dim=DIMOF[S.view]; if(dim==='coh'&&!s.h.includes(S.coh)) S.coh=s.h[0]; if(dim==='tea') S.tea=s.o; if(dim==='room'&&s.r) S.room=s.r; if(S.view==='hetvege') S.wk=s.d>>1; }
+    render(true); const c=document.querySelector('.chip.sel'); if(c) c.scrollIntoView({block:'nearest', inline:'nearest'}); } }
+if(bc) bc.onmessage=e=>syncRecv(e.data);
+addEventListener('storage', e=>{ try{ if(e.key==='lev-orarend-edits-v1'&&e.newValue&&!bc) syncRecv({k:'edits', data:JSON.parse(e.newValue)}); if(e.key==='lev-orarend-sel'&&e.newValue&&!bc) syncRecv(JSON.parse(e.newValue)); }catch(x){} });
+
+/* ---------- váz ---------- */
+function sidebar(){
+  $('progs').innerHTML=PROGS.map(p=>`<button class="pchip" data-prog="${esc(p)}" aria-pressed="${S.progs.includes(p)}">${esc(p)}</button>`).join('');
+  document.querySelectorAll('.seg[data-f]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(S[g.dataset.f])===b.dataset.v)));
+  document.querySelectorAll('#verseg button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.ver===S.ver));
+  if ($('q').value!==S.q) $('q').value=S.q; $('zh').checked=S.zh;
+  const n=sess().filter(match).length; $('fcount').textContent=filtersOn()?`· ${n} / ${sess().length} alkalom`:'';
+  const dim=DIMOF[S.view]; $('entbox').style.display=dim?'':'none';
+  if (dim){ $('entlab').textContent=DIMNAME[dim]; const L=sess(); let last='';
+    $('entlist').innerHTML=entities(dim).map(e=>{ const l=L.filter(s=>inEnt(s,dim,e)); const hrs=l.reduce((x,s)=>x+s.l,0); let grp='';
+      if (dim==='coh'&&progOf(e)!==last){ last=progOf(e); grp=`<div class="grp">${esc(last)}</div>`; }
+      const hit=filtersOn()?l.some(match):true;
+      return `${grp}<button class="ent${hit&&l.length?'':' none'}" data-name="${esc((entLabel(dim,e)+' '+e).toLowerCase())}" data-ent="${esc(e)}" aria-current="${S[dim]===e}"><span>${esc(entLabel(dim,e))}</span><small>${dim==='room'?ROOMCAP[e]+' fő · ':''}${hrs} ó</small></button>`; }).join(''); }
+  if (dim) entFilter();
+  const hard=analyze(S.ver).M.hard;
+  $('tabs').innerHTML=VIEWS.map(([id,l])=>`<a href="#${id}" ${S.view===id?'aria-current="page"':''}>${l}${id==='ellenorzes'&&hard?`<span class="cnt">${hard}</span>`:''}${id==='modositasok'&&nEdits()?`<span class="cnt" style="color:#1a1a1a;background:var(--green)">${nEdits()}</span>`:''}</a>`).join('');
+  editbar();
+}
+function entFilter(){ const q=$('entq').value.trim().toLowerCase(); document.querySelectorAll('#entlist .ent').forEach(b=>{ b.hidden=!!q&&!b.dataset.name.includes(q); }); document.querySelectorAll('#entlist .grp').forEach(g=>{ g.hidden=!!q; }); }
+function render(keepScroll){
+  const m=$('main'), st=m.scrollTop;
+  sidebar();
+  const dim=DIMOF[S.view];
+  m.innerHTML = dim?viewGrid(dim):S.view==='hetvege'?viewWeekend():S.view==='lista'?viewList():S.view==='ellenorzes'?viewChecks():S.view==='modositasok'?viewMods():S.view==='igenyek'?viewPrefs():S.view==='beallitasok'?viewSettings():S.view==='sugo'?viewHelp():viewOverview();
+  m.querySelectorAll('.seg[data-f]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(S[g.dataset.f])===b.dataset.v)));
+  if (dim) sidebar();
+  m.scrollTop = keepScroll?st:0;
+  drawer(); save();
+  const cur=document.querySelector('.ent[aria-current="true"]'); if(cur&&!keepScroll) cur.scrollIntoView({block:'nearest'});
+}
+function go(view){ S.view=view; if(location.hash!=='#'+view) location.hash=view; else render(); }
+
+function toast(t, ms=2200){ document.querySelectorAll('.toast').forEach(x=>x.remove()); const e=document.createElement('div'); e.className='toast'; e.textContent=t; document.body.appendChild(e); setTimeout(()=>e.remove(),ms); }
+
+document.addEventListener('click', ev=>{
+  const t=ev.target.closest('button,tr.row,td[data-go]'); if(!t) return;
+  const d=t.dataset;
+  if (d.close!==undefined){ S.sel=null; return render(true); }
+  if (t.id==='editbtn'){ S.edit=!S.edit; return render(true); }
+  if (d.act){ return editAct(d.act, d); }
+  if (d.place){ const [dd,tt]=d.place.split(',').map(Number); return moveTo(sess()[+d.sid], dd, tt); }
+  if (d.m01!==undefined){ return setMode(sess()[+d.sid], +d.m01); }
+  if (d.ver){ S.ver=d.ver; S.sel=null; return render(true); }
+  if (d.prog){ S.progs=S.progs.includes(d.prog)?S.progs.filter(p=>p!==d.prog):[...S.progs,d.prog]; return render(true); }
+  if (d.v!==undefined && t.parentElement.dataset.f){ S[t.parentElement.dataset.f]=d.v; return render(true); }
+  if (d.sort){ if(S.sort===d.sort) S.sortDir*=-1; else {S.sort=d.sort;S.sortDir=1;} return render(true); }
+  if (t.id==='reset'){ Object.assign(S,{q:'',progs:[],mode:'all',typ:'all',day:'all',zh:false}); return render(true); }
+  if (t.id==='copy'){ const rows=exportRows(); const tsv=[Object.keys(rows[0]||{}).join('\t'),...rows.map(r=>Object.values(r).join('\t'))].join('\n');
+    navigator.clipboard.writeText(tsv).then(()=>toast(`${rows.length} sor a vágólapon, beilleszthető Excelbe`),()=>toast('A másolás nem sikerült')); return; }
+  if (d.go){ const view=Object.keys(DIMOF).find(k=>DIMOF[k]===d.go); S[d.go]=d.ent; S.sel=d.s?+d.s:S.sel; return go(view); }
+  if (d.ent && DIMOF[S.view]){ S[DIMOF[S.view]]=d.ent; return render(); }
+  if (d.wk!==undefined){ S.wk=+d.wk; if(S.view!=='hetvege') return go('hetvege'); return render(true); }
+  if (d.s!==undefined){ S.sel=+d.s; syncSend({k:'sel', ver:S.ver, i:S.sel}); return render(true); }
+});
+$('entq').addEventListener('input', entFilter);
+$('q').addEventListener('input', e=>{ S.q=e.target.value.trim(); render(true); });
+$('zh').addEventListener('change', e=>{ S.zh=e.target.checked; render(true); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape'&&S.sel!=null){ S.sel=null; render(true); }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&S.edit&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){ e.preventDefault(); undoLast(); } });
+document.addEventListener('mouseover', e=>{ const c=e.target.closest('.chip'); $('hl').textContent=c?`.chip[data-c="${CSS.escape(c.dataset.c)}"]{box-shadow:inset 0 0 0 2px var(--focus)!important}`:''; });
+addEventListener('hashchange', ()=>{ const v=location.hash.slice(1); if(VIEWS.some(x=>x[0]===v)){ S.view=v; render(); } });
+addEventListener('claude:export', e=>{ if(S.view==='lista') e.detail.setRows('#list', exportRows()); });
+function start(data){ if(data&&data.view) Object.assign(S,data);
+  S.opt=Object.assign({}, OPTDEF, S.opt||{}); if(innerWidth<=860||innerHeight<820) $('fbox').open=false;
+  let seen=false; try{ seen=!!localStorage.getItem('lev-orarend-intro-v1'); }catch(e){} if(!seen){ introStep=0; setTimeout(introRender,0); }
+  for (const v in D.versions){ BASE[v]=Object.assign({}, analyze(v).M); delete cache[v]; }
+  try{ const loc=JSON.parse(localStorage.getItem('lev-orarend-edits-v1')||'null'); if(loc&&loc.made===D.made) loadEdits(loc); else if((D.cons0&&D.cons0.length)||(D.pins0&&D.pins0.length)){ const po={}; (D.pins0||[]).forEach(i=>po[i]=1); loadEdits({cons:(D.cons0||[]).map(c=>({type:c.type, who:c.who, d:D.dates.indexOf(c.date), t0:c.t0, t1:c.t1, note:c.note})), pins:{opt:po}}); } }catch(e){}
+  S.sure=false; dbInit(); const v=location.hash.slice(1); if(VIEWS.some(x=>x[0]===v)) S.view=v; if(!VIEWS.some(x=>x[0]===S.view)) S.view='attekintes'; S.sel=null; render(); }
+if (window.claude?.hot?.ready){ window.claude.hot.snapshot(()=>S); window.claude.hot.ready(start); } else start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# --- Valódi adat SOHA nem kerül a repóba (lásd README: Adatvédelem) ---
+*.xlsx
+*.xls
+*.zip
+*.pdf
+*.csv
+sessions.json
+megoldas.json
+sol*.json
+bea_occ.json
+problem.json
+data.json
+helyi_adatok.json
+orarend-beallitasok*.json
+adatok/
+eredmeny/
+beallitasok/
+kimenet/
+
+# --- Előállított és helyi fájlok ---
+dist/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+kepek/
+*.png
+.DS_Store
+Thumbs.db
