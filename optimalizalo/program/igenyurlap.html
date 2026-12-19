@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levelezős órarend – oktatói igények</title>
+<style>
+/* Oktatói igénybekérő űrlap. Egyetlen fájl, internet nélkül is működik; a válasz egy letöltött JSON-fájl.
+   Színek: a Pannon Egyetem arculata szerint (sötétkék, türkiz, zöld és árnyalataik), piros csak hibajelzésre. */
+:root{
+  color-scheme:light;
+  --blue:#285780; --blue50:#93ABBF; --blue25:#C9D5DF; --turq:#00B0B9; --turq25:#BFEBED; --green:#B7CE95; --green25:#EDF3E4;
+  --bg:#f4f7f9; --surface:#fff; --surface2:#e6ecf1; --line:#C9D5DF; --ink:#1a1a1a; --muted:#56708a; --bad:#b3261e; --bad-bg:#fbe9e7;
+  --f-ui:"Raleway","Segoe UI",system-ui,sans-serif; --f-text:"IBM Plex Serif",Georgia,serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-text);font-size:16px;line-height:1.5;font-variant-numeric:lining-nums}
+header{background:var(--surface);border-bottom:3px solid var(--blue);padding:18px 20px}
+header .kar{font-family:var(--f-ui);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-ui);font-size:24px;margin:4px 0 0;color:var(--blue);text-wrap:balance}
+h2{font-family:var(--f-ui);font-size:18px;margin:0 0 8px;color:var(--blue)}
+main{max-width:860px;margin:0 auto;padding:20px 16px 150px}
+section,.targy{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;margin:0 0 16px}
+.minta{background:var(--turq25);border:1px solid var(--turq);border-radius:8px;padding:8px 14px;margin:0 0 16px;font-family:var(--f-ui);font-weight:600}
+p{margin:0 0 8px}
+.kis{font-size:14px;color:var(--muted)}
+label,.cimke{font-family:var(--f-ui);font-size:14px;font-weight:600;display:block;margin:0 0 4px}
+select,textarea,button{font:inherit;font-family:var(--f-ui);font-size:15px}
+select,textarea{border:1px solid var(--blue50);border-radius:6px;background:#fff;color:var(--ink);padding:8px 10px;max-width:100%}
+select{min-height:40px}
+textarea{width:100%;min-height:64px;resize:vertical;font-family:var(--f-text)}
+select:disabled{background:var(--surface2);color:var(--ink);opacity:1}
+:focus-visible{outline:3px solid var(--turq);outline-offset:2px}
+button{border:1px solid var(--blue);border-radius:6px;background:#fff;color:var(--blue);padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600}
+button:hover{background:var(--blue25)}
+button.fo{background:var(--blue);color:#fff}
+button.fo:hover{background:#1e4465}
+button.fo[aria-disabled="true"]{background:var(--blue50);border-color:var(--blue50);cursor:not-allowed}
+button.torol{border-color:var(--line);color:var(--muted);padding:8px 10px}
+.racs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 18px;margin:12px 0 0}
+.napok{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:8px;margin:10px 0 6px}
+.het{display:flex;gap:6px}
+.nap{flex:1;padding:6px 4px;font-size:14px;font-weight:500;border-color:var(--line);color:var(--ink);font-variant-numeric:tabular-nums}
+.nap[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.nap[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.targy h2{margin-bottom:2px}
+.meta{font-family:var(--f-ui);font-size:14px;color:var(--muted);margin:0 0 10px}
+.meta b{color:var(--ink)}
+table.alk{border-collapse:collapse;width:100%;margin:4px 0 8px}
+table.alk th{font-family:var(--f-ui);font-size:13px;text-align:left;color:var(--muted);font-weight:600;padding:2px 8px 4px 0}
+table.alk td{padding:3px 8px 3px 0;vertical-align:middle}
+table.alk td.ssz{font-family:var(--f-ui);font-weight:600;white-space:nowrap}
+.zh{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-ui);font-size:15px;font-weight:500;margin:0;min-height:40px}
+.zh input{width:20px;height:20px;accent-color:var(--blue)}
+.osszeg{font-family:var(--f-ui);font-weight:600;display:inline-block;padding:4px 10px;border-radius:6px;background:var(--green25);margin-left:10px}
+.osszeg.rossz{background:var(--bad-bg);color:var(--bad)}
+.hiba{background:var(--bad-bg);color:var(--bad);border-left:4px solid var(--bad);border-radius:4px;padding:8px 12px;margin:10px 0 0;font-family:var(--f-ui);font-size:14px}
+.hiba ul{margin:0;padding-left:18px}
+.zar{font-size:13px;color:var(--muted);font-family:var(--f-ui);margin-top:4px}
+details summary{font-family:var(--f-ui);font-weight:600;color:var(--blue);cursor:pointer}
+details ul{margin:8px 0 0;padding-left:20px}
+footer{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:2px solid var(--blue);padding:10px 16px;box-shadow:0 -4px 14px rgba(40,87,128,.12)}
+footer .bel{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#allapot{flex:1;min-width:200px;font-family:var(--f-ui);font-weight:600}
+#allapot.rossz{color:var(--bad)}
+#kesz{background:var(--green25);border:1px solid var(--green);border-radius:8px;padding:14px 18px;margin:0 0 16px}
+.rejt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:560px){ table.alk th.fixh, table.alk td.fixc{display:block} h1{font-size:20px} }
+@media print{ footer{display:none} main{padding-bottom:0} }
+</style>
+</head>
+<body>
+<header>
+  <div class="kar">Pannon Egyetem · Műszaki Informatikai Kar</div>
+  <h1 id="cim">Levelezős órarend – oktatói igények</h1>
+</header>
+<main id="main"></main>
+<footer><div class="bel">
+  <div id="allapot" role="status" aria-live="polite"></div>
+  <button type="button" id="betolt">Korábbi válasz betöltése</button>
+  <input type="file" id="fajl" accept=".json,application/json" class="rejt" tabindex="-1" aria-hidden="true">
+  <button type="button" class="fo" id="ment">Válasz mentése fájlba</button>
+</div></footer>
+<script>
+'use strict';
+const D = /*URLAP*/null;
+const FORMAT = 'levelezos-igeny-1', MAXBUSY = 3, MINWHY = 10, MAXTXT = 500;
+const FORMAK = [['mindegy', 'bármelyik (személyes vagy online)'], ['online', 'csak online'], ['személyes', 'csak személyes (indoklással)']];
+const NAPIGENY = [['bármelyik', 'bármelyik nap'], ['péntek', 'péntek'], ['szombat', 'szombat']];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+const nap = d => { const [y, m, n] = d.split('-').map(Number); return `${m}. ${n}.`; };
+const napHosszu = d => { const i = D.dates.indexOf(d); return `${d.replace(/-/g, '. ')}. (${i % 2 ? 'szombat' : 'péntek'})`; };
+const hetnap = d => D.dates.indexOf(d) % 2 ? 'szombat' : 'péntek';
+const tnev = m => (D.teachers.find(t => t.m === m) || { n: m }).n;
+
+let ST = null;          // a kitöltés állapota: {mono, busy:[dátum], c:{kulcs:{blocks:[{len,zh,fix}], form, why, room, day, co, note}}}
+let mentve = null;      // az utolsó mentés ideje (csak kijelzéshez)
+
+function szemely(mono) { return D.people.find(p => p.m === mono); }
+function kezdo(p) {
+  const st = { mono: p.m, busy: p.busy.slice(0, MAXBUSY), c: {} };
+  for (const c of p.courses) {
+    let b = c.blocks && c.blocks.length ? c.blocks.map((x, i) => ({ len: x.len, zh: !!x.zh, fix: (c.fix && c.fix[i]) || '' })) : null;
+    if (!b) { b = []; let r = c.total; while (r > 0) { const l = Math.min(6, r); b.push({ len: l, zh: false, fix: '' }); r -= l; } }     // javasolt bontás: legfeljebb 6 órás alkalmak
+    st.c[c.key] = { blocks: b, form: c.form || 'mindegy', why: c.why || '', room: c.room || 'előadó', day: c.lock || c.day || 'bármelyik', co: c.co || '', note: c.note || '' };
+  }
+  return st;
+}
+const tar = () => 'lev-igeny-' + D.stamp + '-' + ST.mono;
+function tarol() { try { localStorage.setItem(tar(), JSON.stringify(ST)); } catch (e) { /* magánböngészés: nincs tárolás, a mentett fájl a lényeg */ } }
+function valaszt(mono) {
+  const p = szemely(mono); if (!p) { ST = null; return; }
+  ST = kezdo(p);
+  try { const s = JSON.parse(localStorage.getItem(tar()) || 'null'); if (s && s.mono === mono) atvesz(s); } catch (e) { /* sérült mentés: a kiinduló adatokkal megyünk */ }
+}
+// Mentett állapot vagy korábbi válasz átvétele: csak a most is létező tárgyak, a többi mező marad a kiinduló értéken.
+function atvesz(s) {
+  if (Array.isArray(s.busy)) ST.busy = s.busy.filter(d => D.dates.includes(d));
+  const src = s.c || Object.fromEntries((s.courses || []).map(c => [c.key, { blocks: (c.blocks || []).map((b, i) => ({ len: b.len, zh: !!b.zh, fix: (c.fix && c.fix[i]) || '' })), form: c.form, why: c.why, room: c.room, day: c.day, co: c.co, note: c.note }]));
+  for (const k in ST.c) if (src[k] && Array.isArray(src[k].blocks) && src[k].blocks.length) {
+    const a = src[k], t = ST.c[k];
+    t.blocks = a.blocks.map(b => ({ len: +b.len || 1, zh: !!b.zh, fix: b.fix || '' }));
+    for (const f of ['form', 'why', 'room', 'day', 'co', 'note']) if (typeof a[f] === 'string') t[f] = a[f];
+  }
+}
+
+/* ---------- szabályok (ugyanezeket a begyűjtő program is ellenőrzi: program/igeny.py) ---------- */
+function termek(c) { return D.rooms.filter(r => r.s === c.site); }
+function hibak() {
+  const p = szemely(ST.mono), H = { busy: [], c: {}, n: 0 };
+  if (ST.busy.length > MAXBUSY) H.busy.push(`Legfeljebb ${MAXBUSY} elfoglalt nap adható meg (most ${ST.busy.length}).`);
+  for (const c of p.courses) {
+    const t = ST.c[c.key], e = [], sum = t.blocks.reduce((a, b) => a + b.len, 0);
+    if (!t.blocks.length) e.push('Legalább egy alkalom kell.');
+    if (sum !== c.total) e.push(`Az alkalmak hossza összesen ${sum} óra, a tárgy óraszáma ${c.total}.`);
+    if (t.blocks.some(b => !(b.len >= 1 && b.len <= 12))) e.push('Egy alkalom 1–12 tanóra lehet.');
+    if (!FORMAK.some(f => f[0] === t.form)) e.push('Válassz formát.');
+    if (t.form === 'személyes' && t.why.trim().length < MINWHY) e.push('A csak személyes formához rövid indoklás kell (legalább ' + MINWHY + ' karakter).');
+    if (!NAPIGENY.some(f => f[0] === t.day)) e.push('Válassz napigényt.');
+    if (c.lock && t.day !== c.lock) e.push(`Ennél a tárgynál a nap kötött: ${c.lock}.`);
+    if (!(t.room === 'előadó' || t.room === 'gépterem' || termek(c).some(r => r.n === t.room))) e.push('Válassz termet a listából.');
+    if (t.co && (t.co === ST.mono || !D.teachers.some(x => x.m === t.co))) e.push('Az együtt oktató nem megfelelő.');
+    if (t.why.length > MAXTXT || t.note.length > MAXTXT) e.push(`A szöveges mezők legfeljebb ${MAXTXT} karakteresek.`);
+    let prev = '';
+    t.blocks.forEach((b, i) => {
+      if (!b.fix) return;
+      if (!D.dates.includes(b.fix)) { e.push(`${i + 1}. alkalom: a rögzített nap nem tanítási nap.`); return; }
+      if (ST.busy.includes(b.fix)) e.push(`${i + 1}. alkalom: a rögzített nap (${nap(b.fix)}) az elfoglalt napjaid között van.`);
+      if (t.day !== 'bármelyik' && hetnap(b.fix) !== t.day) e.push(`${i + 1}. alkalom: a rögzített nap (${nap(b.fix)}) ${hetnap(b.fix)}, a napigény ${t.day}.`);
+      if (prev && b.fix <= prev) e.push(`${i + 1}. alkalom: a rögzített napoknak az alkalmak sorrendjében kell követniük egymást.`);
+      prev = b.fix;
+    });
+    H.c[c.key] = e; H.n += e.length;
+  }
+  H.n += H.busy.length;
+  return H;
+}
+function valasz() {
+  const p = szemely(ST.mono);
+  return { format: FORMAT, stamp: D.stamp, felev: D.felev, mono: p.m, name: p.n, saved: new Date().toISOString(), busy: ST.busy.slice().sort(),
+    courses: p.courses.map(c => { const t = ST.c[c.key]; return { key: c.key, code: c.code, name: c.name, blocks: t.blocks.map(b => ({ len: b.len, zh: !!b.zh })), fix: t.blocks.map(b => b.fix || null),
+      form: t.form, why: t.form === 'személyes' ? t.why.trim() : '', room: t.room, day: t.day, co: t.co, note: t.note.trim() }; }) };
+}
+
+/* ---------- megjelenítés ---------- */
+const opt = (v, l, cur, extra) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}${extra || ''}>${esc(l)}</option>`;
+function rajzNapok() {
+  let h = '<div class="napok">';
+  for (let i = 0; i < D.dates.length; i += 2) {
+    h += '<div class="het">' + [0, 1].map(k => { const d = D.dates[i + k]; if (!d) return ''; const on = ST.busy.includes(d), tele = !on && ST.busy.length >= MAXBUSY;
+      return `<button type="button" class="nap" id="nap-${d}" data-nap="${d}" aria-pressed="${on}"${tele ? ' aria-disabled="true"' : ''}>${k ? 'Szo' : 'P'} ${nap(d)}</button>`; }).join('') + '</div>';
+  }
+  return h + '</div>';
+}
+function rajzTargy(c, ci, H) {
+  const t = ST.c[c.key], sum = t.blocks.reduce((a, b) => a + b.len, 0), id = 'c' + ci, R = termek(c);
+  const fixOpts = b => [opt('', 'nincs', b.fix)].concat(D.dates.filter(d => d === b.fix || (!ST.busy.includes(d) && (t.day === 'bármelyik' || hetnap(d) === t.day))).map(d => opt(d, `${nap(d)} ${hetnap(d)}`, b.fix))).join('');
+  const sorok = t.blocks.map((b, i) => `<tr><td class="ssz">${i + 1}. alkalom</td>
+    <td><select id="${id}-len-${i}" data-f="len" data-i="${i}" aria-label="${i + 1}. alkalom hossza">${Array.from({ length: 12 }, (_, k) => opt(String(k + 1), (k + 1) + ' óra', String(b.len))).join('')}</select></td>
+    <td><label class="zh"><input type="checkbox" id="${id}-zh-${i}" data-f="zh" data-i="${i}"${b.zh ? ' checked' : ''}> ZH</label></td>
+    <td class="fixc"><select id="${id}-fix-${i}" data-f="fix" data-i="${i}" aria-label="${i + 1}. alkalom rögzített napja">${fixOpts(b)}</select></td>
+    <td><button type="button" class="torol" id="${id}-del-${i}" data-f="del" data-i="${i}" aria-label="${i + 1}. alkalom törlése"${t.blocks.length < 2 ? ' disabled' : ''}>Törlés</button></td></tr>`).join('');
+  const e = H.c[c.key];
+  return `<div class="targy" data-key="${esc(c.key)}" id="${id}">
+    <h2>${esc(c.name)}</h2>
+    <p class="meta">${esc(c.code)} · ${c.cohs.map(x => esc(x.n) + (x.t === 'KV' ? ' (választható)' : ' (kötelező)')).join(', ')} · telephely: <b>${esc(c.site)}</b> · óraszám: <b>${c.total}</b></p>
+    <div class="cimke">Órabontás <span class="osszeg${sum === c.total ? '' : ' rossz'}" id="${id}-sum">${sum} / ${c.total} óra</span></div>
+    <table class="alk"><thead><tr><th></th><th>Hossz</th><th>Számonkérés</th><th class="fixh">Rögzített nap (ha kell)</th><th></th></tr></thead><tbody>${sorok}</tbody></table>
+    <button type="button" id="${id}-add" data-f="add">+ Alkalom</button>
+    <div class="racs">
+      <div><label for="${id}-form">Forma</label><select id="${id}-form" data-f="form">${FORMAK.map(f => opt(f[0], f[1], t.form)).join('')}</select>
+        <div class="zar">A ZH-s alkalom mindig személyes.</div></div>
+      <div><label for="${id}-room">Terem (személyes alkalomhoz)</label><select id="${id}-room" data-f="room">${opt('előadó', 'előadóterem', t.room) + opt('gépterem', 'számítógépes labor', t.room) + R.map(r => opt(r.n, `${r.n} (${r.t}, ${r.c} fő)`, t.room)).join('')}</select></div>
+      <div><label for="${id}-day">Napigény</label><select id="${id}-day" data-f="day"${c.lock ? ' disabled' : ''}>${NAPIGENY.map(f => opt(f[0], f[1], t.day)).join('')}</select>
+        ${c.lock ? `<div class="zar">${esc(c.lockWhy)}</div>` : ''}</div>
+      <div><label for="${id}-co">Együtt oktatás</label><select id="${id}-co" data-f="co">${opt('', 'nincs', t.co) + D.teachers.filter(x => x.m !== ST.mono).map(x => opt(x.m, x.n, t.co)).join('')}</select></div>
+    </div>
+    ${t.form === 'személyes' ? `<div style="margin-top:12px"><label for="${id}-why">Miért csak személyesen tartható? (a dékánhelyettes bírálja el)</label><textarea id="${id}-why" data-f="why" maxlength="${MAXTXT}">${esc(t.why)}</textarea></div>` : ''}
+    <div style="margin-top:12px"><label for="${id}-note">Megjegyzés (nem kötelező)</label><textarea id="${id}-note" data-f="note" maxlength="${MAXTXT}">${esc(t.note)}</textarea></div>
+    <div id="${id}-err">${e.length ? `<div class="hiba"><ul>${e.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>
+  </div>`;
+}
+function rajz() {
+  const akt = document.activeElement && document.activeElement.id, M = $('main');
+  $('cim').textContent = `Levelezős órarend – oktatói igények, ${D.felev}`; document.title = (D.minta ? 'MINTA – ' : '') + $('cim').textContent;
+  let h = D.minta ? '<div class="minta">MINTA-ADATOK: ez az űrlap kitalált oktatókkal és tárgyakkal készült, kipróbálásra.</div>' : '';
+  h += `<section><h2>Mit kérünk?</h2>
+    <p>Add meg a levelezős tárgyaid órabontását és az időpontra, formára, teremre vonatkozó igényeidet. A végén a <b>Válasz mentése fájlba</b> gomb egy kis fájlt tölt le (<span style="white-space:nowrap">igeny_MONOGRAM.json</span>): ezt kell visszaküldened${D.kapcsolat ? ` ide: <b>${esc(D.kapcsolat)}</b>` : ' a tanulmányi referensnek'}.${D.hatarido ? ` Határidő: <b>${esc(D.hatarido)}</b>.` : ''}</p>
+    <details><summary>A bekérés szabályai</summary><ul>
+      <li>A forma alapértéke „bármelyik”: az órarend évfolyamonként nagyjából fele-fele arányban lesz online és személyes.</li>
+      <li>A ZH-s alkalom mindig személyes. Csak személyes forma indoklással kérhető, erről a dékánhelyettes dönt.</li>
+      <li>Legfeljebb ${MAXBUSY} elfoglalt nap adható meg. Más karon tartott óráidat e-mailben jelezd a tanulmányi referensnek.</li>
+      <li>Mesterképzés kötelező tárgya szombatra kerül, a tanárképzés tárgyai péntekre: ezeknél a nap nem választható.</li>
+      <li>Az alkalmak hosszának összege a tárgy óraszáma; egy alkalom legfeljebb 12 tanóra (8:00–18:30).</li>
+    </ul></details></section>`;
+  if (D.people.length > 1) h += `<section><label for="ki">Oktató</label><select id="ki"><option value="">Válaszd ki a neved…</option>${D.people.map(p => opt(p.m, `${p.n} [${p.m}]`, ST ? ST.mono : '')).join('')}</select></section>`;
+  if (ST) {
+    const p = szemely(ST.mono), H = hibak();
+    if (mentve) h += `<div id="kesz"><b>A válasz letöltve</b> (${esc(mentve)}): igeny_${esc(p.m)}.json, a böngésző Letöltések mappájában. Küldd el${D.kapcsolat ? ` ide: <b>${esc(D.kapcsolat)}</b>` : ' a tanulmányi referensnek'}. Ha később módosítanál, nyisd meg újra ezt az űrlapot, javíts, ments, és küldd el az új fájlt: mindig a legutóbbi számít.</div>`;
+    h += `<section><h2>Elfoglalt napok</h2><p>Jelöld meg, mely tanítási napokon nem tudsz órát tartani (legfeljebb ${MAXBUSY}). <span id="busy-n"><b>${ST.busy.length} / ${MAXBUSY}</b> megjelölve.</span></p>${rajzNapok()}
+      <div id="busy-err">${H.busy.length ? `<div class="hiba">${H.busy.map(esc).join('<br>')}</div>` : ''}</div></section>`;
+    h += `<p class="kis" style="margin:0 2px 10px">${esc(p.n)}: ${p.courses.length} tárgy</p>` + p.courses.map((c, i) => rajzTargy(c, i, H)).join('');
+    allapot(H);
+  } else { $('allapot').textContent = 'Válaszd ki a neved a listából.'; $('allapot').className = ''; $('ment').setAttribute('aria-disabled', 'true'); }
+  M.innerHTML = h;
+  if (akt && $(akt)) $(akt).focus({ preventScroll: true });
+}
+function allapot(H) {
+  const a = $('allapot');
+  a.textContent = H.n ? `${H.n} javítandó hiba van, addig a válasz nem menthető.` : 'Minden rendben, a válasz menthető.'; a.className = H.n ? 'rossz' : '';
+  $('ment').setAttribute('aria-disabled', H.n ? 'true' : 'false');
+}
+
+/* ---------- események ---------- */
+function targyOf(el) { const k = el.closest('.targy'); if (!k) return null; const p = szemely(ST.mono), c = p.courses.find(c => c.key === k.dataset.key); return c ? { c, t: ST.c[c.key], ci: p.courses.indexOf(c) } : null; }
+$('main').addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if (!b || !ST) return;
+  if (b.dataset.nap) {
+    const d = b.dataset.nap, i = ST.busy.indexOf(d);
+    if (i >= 0) ST.busy.splice(i, 1); else if (ST.busy.length < MAXBUSY) ST.busy.push(d); else return;
+    mentve = null; tarol(); rajz(); return;
+  }
+  const x = targyOf(b); if (!x) return; const f = b.dataset.f, i = +b.dataset.i;
+  if (f === 'add') { const sum = x.t.blocks.reduce((a, q) => a + q.len, 0); x.t.blocks.push({ len: Math.max(1, Math.min(12, x.c.total - sum)), zh: false, fix: '' }); }
+  else if (f === 'del' && x.t.blocks.length > 1) x.t.blocks.splice(i, 1);
+  else return;
+  mentve = null; tarol(); rajz();
+});
+$('main').addEventListener('change', ev => {
+  const el = ev.target;
+  if (el.id === 'ki') { mentve = null; valaszt(el.value); rajz(); return; }
+  if (!ST) return; const x = targyOf(el); if (!x) return; const f = el.dataset.f, i = +el.dataset.i;
+  if (f === 'len') x.t.blocks[i].len = +el.value; else if (f === 'zh') x.t.blocks[i].zh = el.checked; else if (f === 'fix') x.t.blocks[i].fix = el.value;
+  else if (f === 'form' || f === 'room' || f === 'co' || f === 'why' || f === 'note') x.t[f] = el.value;
+  else if (f === 'day' && !x.c.lock) x.t.day = el.value;
+  mentve = null; tarol(); rajz();
+});
+// Gépelés közben nem rajzolunk újra (a kurzor a helyén marad), csak az állapotsor és a tárgy hibalistája frissül.
+$('main').addEventListener('input', ev => {
+  const el = ev.target; if (el.tagName !== 'TEXTAREA' || !ST) return; const x = targyOf(el); if (!x) return;
+  x.t[el.dataset.f] = el.value; mentve = null; tarol();
+  const H = hibak(), e = H.c[x.c.key]; $('c' + x.ci + '-err').innerHTML = e.length ? `<div class="hiba"><ul>${e.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''; allapot(H);
+});
+$('ment').addEventListener('click', () => {
+  if (!ST) return; const H = hibak();
+  if (H.n) { const els = document.querySelectorAll('.hiba'); if (els[0]) els[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  const v = valasz(), blob = new Blob([JSON.stringify(v, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `igeny_${v.mono}.json`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  mentve = new Date().toLocaleString('hu-HU'); rajz(); window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+$('betolt').addEventListener('click', () => $('fajl').click());
+$('fajl').addEventListener('change', ev => {
+  const f = ev.target.files[0]; if (!f) return; const r = new FileReader();
+  r.onload = () => {
+    let v = null; try { v = JSON.parse(r.result); } catch (e) { /* lent jelezzük */ }
+    const a = $('allapot');
+    if (!v || v.format !== FORMAT || !szemely(v.mono)) { a.textContent = 'Ez a fájl nem ehhez az űrlaphoz tartozó válasz.'; a.className = 'rossz'; }
+    else { valaszt(v.mono); ST = kezdo(szemely(v.mono)); atvesz(v); mentve = null; tarol(); rajz(); }
+    ev.target.value = '';
+  };
+  r.readAsText(f);
+});
+
+if (D.people.length === 1) valaszt(D.people[0].m);
+rajz();
+window.URLAP = { get st() { return ST; }, hibak, valasz, valaszt: m => { valaszt(m); rajz(); }, rajz };
+</script>
+</body>
+</html>

@@ -175,15 +175,23 @@ def _build(P, cfg, mode, hint, hardpref, fix=False):
         i = s['id']
         if s['mode'] == 0: continue
         OIV[i] = m.NewOptionalIntervalVar(A[i], s['len'], A[i] + s['len'], M[i], f'o{i}')
-    for typ in 'LP':
-        caps = sorted({c for _, c, t in ROOMS if t == typ})
-        mx = caps[-1]
-        for k, v in enumerate(caps):
-            low = caps[k - 1] if k else 0
-            dem = [OIV[s['id']] for s in S if s['need'] == typ and s['id'] in OIV and min(s['size'], mx) > low]
-            blk = [iv for name, c, t in ROOMS if t == typ and c >= v for iv in room_block(name)]
-            lim = sum(1 for _, c, t in ROOMS if t == typ and c >= v)
-            if len(dem) + len(blk) > lim and dem: m.AddCumulative(dem + blk, [1] * (len(dem) + len(blk)), lim)
+    # telephelyenként külön készlet: egy tárgy csak az (első) évfolyama telephelyén kaphat termet
+    RSITE = P.get('roomSite', {}); SITE0 = 'Veszprém'
+    for site in sorted({RSITE.get(n, SITE0) for n, _, _ in ROOMS} | {s.get('site', SITE0) for s in S}):
+        here = [r for r in ROOMS if RSITE.get(r[0], SITE0) == site]
+        for typ in 'LP':
+            caps = sorted({c for _, c, t in here if t == typ})
+            mine = [s for s in S if s['need'] == typ and s['id'] in OIV and s.get('site', SITE0) == site]
+            if not caps:
+                for s in mine: m.Add(M[s['id']] == 0)      # nincs ilyen terem a telephelyen: csak online tartható
+                continue
+            mx = caps[-1]
+            for k, v in enumerate(caps):
+                low = caps[k - 1] if k else 0
+                dem = [OIV[s['id']] for s in mine if min(s['size'], mx) > low]
+                blk = [iv for name, c, t in here if t == typ and c >= v for iv in room_block(name)]
+                lim = sum(1 for _, c, t in here if t == typ and c >= v)
+                if len(dem) + len(blk) > lim and dem: m.AddCumulative(dem + blk, [1] * (len(dem) + len(blk)), lim)
     for name, c, t in ROOMS:
         if t == 'S':
             dem = [OIV[s['id']] for s in S if s['need'] == 'S:' + name and s['id'] in OIV] + room_block(name)

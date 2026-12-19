@@ -30,8 +30,8 @@ Használat
   1. Töltsd ki a felev_adatok.xlsx munkafüzetet a csomag mappájában. Ha még nincs ilyened, másold ide a
      minta\felev_adatok_minta.xlsx fájlt felev_adatok.xlsx néven (kitalált adatokkal kitöltött példa), és írd át. Lapjai:
        Naptár      tanítási napok, hétvégénként egy péntek és egy szombat
-       Évfolyamok  évfolyam és becsült létszám (új szak vagy évfolyam is itt)
-       Termek      terem, férőhely, típus (előadó, gépterem, speciális)
+       Évfolyamok  évfolyam, becsült létszám, telephely (Veszprém, Zalaegerszeg, Nagykanizsa), napszabály
+       Termek      terem, férőhely, típus (előadó, gépterem, speciális), telephely
        Oktatók     monogram, név, tiltott napok
        Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
                    forma, terem, napigény, rögzített napok
@@ -43,6 +43,23 @@ Használat
      a böngésző Igények nézetében is felvihető; a beállításfájllal a program ezt is átveszi.
   A mostani adatkészletből bármikor új mintafüzet írható ki:
        "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" program\felev.py sablon
+
+Oktatói igények bekérése (a szakonkénti közös táblázatok helyett)
+  1. A felev_adatok.xlsx Tárgyak lapján legyen ott minden tárgy az oktatójával és az évfolyamaival; az Órabontás
+     oszlopba elég az összóraszám (például 16). Az Évfolyamok lapon állítsd be a telephelyet és a napszabályt
+     (MSc: "kötelező: szombat", tanárképzés: "csak péntek").
+  2. igeny_urlap.bat: elkészül az igenyek\kikuldes\igenyurlap.html. Ezt az egy fájlt kapják meg az oktatók
+     (e-mailben vagy közös mappából); internet nélkül is megnyitható, az oktató kiválasztja benne a nevét.
+     Az oktatonkent almappában személyre szóló változat is készül. Határidő és visszaküldési cím megadható:
+       igeny_urlap.bat "2027. augusztus 30. 9:00" "tanulmanyi@..."
+  3. Az űrlap kitöltés közben ellenőrzi a szabályokat (legfeljebb 3 elfoglalt nap, az órabontás összege az óraszám,
+     a ZH személyes, csak személyes forma indoklással, MSc kötelező tárgy szombat, tanárképzés péntek, terem csak a
+     tárgy telephelyéről), és hibásan nem menthető. A válasz egy letöltött igeny_MONOGRAM.json fájl.
+  4. A visszakapott fájlokat tedd az igenyek\valaszok mappába, és indítsd el az igeny_begyujt.bat fájlt. A program
+     újra ellenőrzi a válaszokat, beírja őket a munkafüzet Tárgyak és Oktatók lapjára (az előző állapot az
+     igenyek\mentes mappába kerül), és jelentést ír: ki válaszolt, ki hiányzik, mely csak személyes igényekről
+     kell dönteni, milyen megjegyzések érkeztek. Többször is futtatható; egy oktatótól a legutóbbi válasz számít.
+  5. Ha mindenki válaszolt, a betolt.bat elkészíti az adatkészletet és az első órarendet.
 
 Kipróbálás kitalált adatokkal
   minta_futtat.bat   a minta mappában lévő kitalált adatkészlettel fut (kitalált oktatók, tárgyak, termek).
@@ -79,6 +96,8 @@ A mappa tartalma
   futtat.bat, ujratervez.bat   indítófájlok
   frissit.bat                  frissítés a legújabb kiadásra (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
+  igeny_urlap.bat, igeny_begyujt.bat  oktatói igénybekérő űrlap készítése és a válaszok betöltése a munkafüzetbe
+  igenyek\                     kikuldes (az elkészült űrlap), valaszok (a visszakapott fájlok), mentes, jelentések
   program\                     run.py (vezérlés), felev.py (munkafüzet beolvasása), solve.py (CP-SAT modell), out.py (ellenőrzés, termek, Excel),
                                build_html.py (a böngészős felület összeállítása)
   adatok\                      sessions.json (alkalmak, oktatói igények, termek), megoldas.json (kiinduló órarend),

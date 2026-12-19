@@ -52,6 +52,7 @@ jobs:
           path: |
             dist/helyi_optimalizalo.zip
             dist/orarend-bongeszo-minta.html
+            dist/igenyurlap-minta/igenyurlap.html
             kepek/
           if-no-files-found: warn
 
@@ -95,6 +96,14 @@ jobs:
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --var --modosit || exit /b 1
           echo i| call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\betolt.bat 0.2
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 3 --archiv || exit /b 1
+      - name: igeny_urlap.bat és igeny_begyujt.bat (oktatói igénybekérés)
+        shell: cmd
+        run: |
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\igeny_urlap.bat "2030. január 15." "tanulmanyi@pelda.example" < NUL
+          if not exist %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\igenyek\kikuldes\igenyurlap.html exit /b 1
+          if not exist %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\igenyek\kikuldes\oktatonkent\igenyurlap_MA.html exit /b 1
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\igeny_begyujt.bat < NUL
+          dir /b %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\igenyek\begyujtes_*.txt || exit /b 1
       - name: frissit.bat (programfájlok cseréje kiadási csomagból, az adatok érintetlenek)
         shell: cmd
         run: |
