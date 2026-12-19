@@ -54,6 +54,7 @@ Közzététel egy lépésben
        Naptár      tanítási napok, hétvégénként egy péntek és egy szombat
        Évfolyamok  évfolyam és becsült létszám (új szak vagy évfolyam is itt)
        Termek      terem, férőhely, típus (előadó, gépterem, speciális)
+                   összenyitható terem külön sorban, + jellel (A227+A228), az együttes férőhellyel
        Oktatók     monogram, név, tiltott napok
        Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
                    forma, terem, napigény, rögzített napok

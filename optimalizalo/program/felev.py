@@ -25,7 +25,8 @@ HEAD = {
 HELP = {
     'Naptár': 'A tanítási napok időrendben, hétvégénként egy péntek és az utána következő szombat. A kieső hétvégéket hagyd ki.',
     'Évfolyamok': 'Minden évfolyam (órarendi csoport) a becsült létszámával. A Tárgyak lapon ezekre a nevekre kell hivatkozni.',
-    'Termek': 'Típus: előadó, gépterem vagy speciális (labor, amelyet csak név szerint kérő tárgy kap meg).',
+    'Termek': 'Típus: előadó, gépterem vagy speciális (labor, amelyet csak név szerint kérő tárgy kap meg). Összenyitható terem külön sorban, + jellel: '
+              '"A227+A228", az együttes férőhellyel; a részei is maradjanak külön sorban.',
     'Oktatók': 'A tiltott napok ÉÉÉÉ-HH-NN alakban, vesszővel elválasztva. Csak a Naptár lapon szereplő napoknak van hatása.',
     'Tárgyak': 'Egy sor = egy tárgy egy oktatóval. Évfolyamok: "MI BSc 2:K; PI BSc 2:KV" (K kötelező, KV választható). Órabontás: "6+6+4ZH". '
                'Forma: mindegy / személyes / online. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
