@@ -27,7 +27,8 @@ Használat
        eredmeny\...\megoldas.json, sol.json, beallitasok.json   a futás adatai (visszakereshetőség)
 
 Új félév
-  1. Írd át a felev_adatok.xlsx munkafüzetet (a mostani félév adataival kitöltött minta). Lapjai:
+  1. Töltsd ki a felev_adatok.xlsx munkafüzetet a csomag mappájában. Ha még nincs ilyened, másold ide a
+     minta\felev_adatok_minta.xlsx fájlt felev_adatok.xlsx néven (kitalált adatokkal kitöltött példa), és írd át. Lapjai:
        Naptár      tanítási napok, hétvégénként egy péntek és egy szombat
        Évfolyamok  évfolyam és becsült létszám (új szak vagy évfolyam is itt)
        Termek      terem, férőhely, típus (előadó, gépterem, speciális)
@@ -43,11 +44,22 @@ Használat
   A mostani adatkészletből bármikor új mintafüzet írható ki:
        "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" program\felev.py sablon
 
+Kipróbálás kitalált adatokkal
+  minta_futtat.bat   a minta mappában lévő kitalált adatkészlettel fut (kitalált oktatók, tárgyak, termek).
+                     A saját adataidhoz nem nyúl, az eredmény az eredmeny\MINTA_... mappába kerül, a böngészős
+                     felület tetején pedig kék sáv jelzi: MINTA-ADATOK.
+
+A saját adataid védelme
+  A féléved adatai és órarendje az adatok mappában, a munkafüzeted a felev_adatok.xlsx fájlban van.
+  A kiadási csomag (zip) ezek közül egyet sem tartalmaz: a kitalált adatok külön, a minta mappában vannak.
+  Ezért ha a zipet véletlenül a meglévő mappádra bontod ki, a saját adataid akkor sem íródnak felül.
+  Frissíteni ettől még a frissit.bat fájllal érdemes, mert az a régi programváltozatot is elmenti.
+
 Frissítés új kiadásra
   1. Töltsd le a legújabb helyi_optimalizalo-vX.Y.Z.zip fájlt (bejelentkezve):
        https://github.com/magyarattila-mik/levelezos-orarend/releases/latest
      Hagyd a Letöltések mappában, nem kell kicsomagolni.
-  2. Indítsd el a frissit.bat fájlt. Lecseréli a programot, az indítófájlokat és a felület sablonját.
+  2. Indítsd el a frissit.bat fájlt. Lecseréli a programot, az indítófájlokat, a felület sablonját és a minta mappát.
      A félév adatai és órarendje (adatok mappa), a munkafüzet, a beállítások és az eredmények változatlanok maradnak.
      Az előző programváltozat az elozo_verzio mappába kerül.
   3. A MI_VALTOZOTT.txt leírja, mi változott, és mit érdemes a valódi adatokon kipróbálni.
@@ -71,5 +83,7 @@ A mappa tartalma
                                build_html.py (a böngészős felület összeállítása)
   adatok\                      sessions.json (alkalmak, oktatói igények, termek), megoldas.json (kiinduló órarend),
                                bea_occ.json (az eredeti kézi órarend), template.html (a felület sablonja)
+  minta\                       kitalált adatkészlet a kipróbáláshoz és példa munkafüzet (felev_adatok_minta.xlsx)
+  minta_futtat.bat             kipróbálás a kitalált adatokkal
   beallitasok\                 ide tehető a böngészőből mentett beállításfájl
   eredmeny\                    futásonként egy mappa

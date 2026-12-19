@@ -213,6 +213,8 @@ def beolvas(path):
 
 
 def betolt(path, igen=False):
+    if not os.path.exists(path):
+        print(f'Nem találom a munkafüzetet: {path}\nKiindulásnak másold a minta\\felev_adatok_minta.xlsx fájlt a csomag mappájába felev_adatok.xlsx néven, és írd át a saját féléved adataira.'); return 1
     print(f'Beolvasás: {path}')
     P, err, warn = beolvas(path)
     for x in warn: print('  figyelmeztetés:', x)

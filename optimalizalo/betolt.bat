@@ -27,6 +27,7 @@ set "PERC="
 if not "%~1"=="" set "PERC=--perc %~1"
 if not exist "felev_adatok.xlsx" (
   echo Nem találom a felev_adatok.xlsx munkafüzetet ebben a mappában.
+  echo Kiindulásnak másold ide a minta\felev_adatok_minta.xlsx fájlt felev_adatok.xlsx néven, és írd át a saját féléved adataira.
   pause
   exit /b 1
 )

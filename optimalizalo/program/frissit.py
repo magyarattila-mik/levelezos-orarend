@@ -2,7 +2,7 @@
 
   frissit.py [helyi_optimalizalo-vX.Y.Z.zip]
 
-Lecseréli:        program\\, a .bat indítók, OLVASSEL.txt, MI_VALTOZOTT.txt, VERZIO.txt, adatok\\template.html
+Lecseréli:        program\\, minta\\ (kitalált adatok), a .bat indítók, OLVASSEL.txt, MI_VALTOZOTT.txt, VERZIO.txt, adatok\\template.html
 Érintetlen marad: az adatok mappa minden más fájlja (a félév adatai és órarendje), a felev_adatok.xlsx,
                   a beallitasok és az eredmeny mappa.
 A lecserélt fájlok előző változata az elozo_verzio\\<időbélyeg> mappába kerül, onnan visszamásolható.
@@ -23,7 +23,7 @@ EGYEDI = ('OLVASSEL.txt', 'MI_VALTOZOTT.txt', 'VERZIO.txt', 'adatok/template.htm
 
 def cserelendo(nev):
     """A zip egy bejegyzése a csomaghoz képest relatív útvonallal: lecserélhető-e?"""
-    return nev.startswith('program/') or (nev.endswith('.bat') and '/' not in nev) or nev in EGYEDI
+    return nev.startswith('program/') or nev.startswith('minta/') or (nev.endswith('.bat') and '/' not in nev) or nev in EGYEDI
 
 
 def verzio(mappa):

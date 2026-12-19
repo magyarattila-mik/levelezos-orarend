@@ -25,7 +25,7 @@ def main():
     with zipfile.ZipFile(sys.argv[sys.argv.index('--utana') + 1]) as z:
         for n in z.namelist():
             r = n[len('helyi_optimalizalo/'):]
-            if r.startswith('program/') or (r.endswith('.bat') and '/' not in r) or r in ('adatok/template.html', 'OLVASSEL.txt', 'VERZIO.txt'):
+            if r.startswith('program/') or r.startswith('minta/') or (r.endswith('.bat') and '/' not in r) or r in ('adatok/template.html', 'OLVASSEL.txt', 'VERZIO.txt'):
                 p = os.path.join(pkg, *r.split('/'))
                 if not os.path.exists(p) or hashlib.sha256(z.read(n)).hexdigest() != h(p): sys.exit(f'HIBA: nem a kiadásból való: {r}')
     if os.path.exists(os.path.join(pkg, 'program', 'megszunt.py')): sys.exit('HIBA: a kiadásból kikerült programfájl ott maradt.')

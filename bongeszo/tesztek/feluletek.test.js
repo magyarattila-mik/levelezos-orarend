@@ -15,6 +15,8 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   await p.type('#entq', tea[1].split(' ').pop().slice(0, 4).toLowerCase());
   const lat = await p.$$eval('#entlist .ent:not([hidden])', x => x.length), mind = await p.$$eval('#entlist .ent', x => x.length);
   ok('a kereső szűkíti az oktatólistát', lat >= 1 && lat < mind, [lat, mind]);
+  const ms = await p.evaluate(() => [D.minta === true, document.getElementById('mintasav').hidden, document.title]);
+  ok('minta-adatnál jelzősáv és címjelzés látszik, valódi adatnál nem', ms[0] ? (!ms[1] && ms[2].startsWith('MINTA')) : (ms[1] && !ms[2].startsWith('MINTA')), ms);
   await p.goto(url('ellenorzes')); await p.reload({ waitUntil: 'load' });
   ok('Ellenőrzés nézet megjelenik', (await p.$eval('#main', e => e.innerText)).length > 50);
   await p.goto(url('beallitasok')); await p.reload({ waitUntil: 'load' });

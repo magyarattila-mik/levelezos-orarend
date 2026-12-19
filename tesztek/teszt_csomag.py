@@ -2,8 +2,9 @@
 
   python -m unittest discover -s tesztek -p "teszt_*.py" -v
 
-Egy ideiglenes mappában összeállítja a csomagot (eszkozok/csomag.py --perc 0), majd végigjárja:
-munkafüzet körbejárása, hibás munkafüzet elutasítása, teljes optimalizálás, újratervezés eseti korlátozással.
+Egy ideiglenes mappában összeállítja a csomagot (eszkozok/csomag.py --perc 0 --teszt-adat), majd végigjárja:
+munkafüzet körbejárása, hibás munkafüzet elutasítása, teljes optimalizálás, újratervezés eseti korlátozással, frissítés,
+és azt, hogy sem a zip kibontása, sem a minta-futás nem ír felül valódi adatot.
 Az ORAREND_TESZT_PERC környezeti változóval a futások időkerete állítható (percben, alapérték 0.3).
 """
 import datetime, glob, json, os, shutil, subprocess, sys, tempfile, time, unittest
@@ -31,7 +32,7 @@ class Csomag(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix='orarend_teszt_')
-        py(os.path.join(REPO, 'eszkozok', 'csomag.py'), '--perc', '0', '--ki', cls.tmp)
+        py(os.path.join(REPO, 'eszkozok', 'csomag.py'), '--perc', '0', '--teszt-adat', '--ki', cls.tmp)
         cls.pkg = os.path.join(cls.tmp, 'helyi_optimalizalo'); cls.adat = os.path.join(cls.pkg, 'adatok')
         sys.path.insert(0, os.path.join(cls.pkg, 'program'))
 
@@ -41,7 +42,7 @@ class Csomag(unittest.TestCase):
 
     def P(self): return jbe(self.adat, 'sessions.json')
 
-    def futasok(self): return sorted(d for d in glob.glob(os.path.join(self.pkg, 'eredmeny', '*')) if os.path.isdir(d))
+    def futasok(self): return sorted(d for d in glob.glob(os.path.join(self.pkg, 'eredmeny', '*')) if os.path.isdir(d) and not os.path.basename(d).startswith('MINTA_'))
 
     def test_1_munkafuzet_korbejaras(self):
         """sessions.json -> felev_adatok.xlsx -> beolvasás: ugyanazok az alkalmak."""
@@ -115,6 +116,50 @@ class Csomag(unittest.TestCase):
         with zipfile.ZipFile(rossz, 'w') as z: z.writestr('valami/egyeb.txt', 'x')
         r = py(os.path.join(masolat, 'program', 'frissit.py'), rossz, check=False)
         self.assertNotEqual(r.returncode, 0); self.assertIn('nem a helyi optimalizáló kiadási csomagja', r.stdout + r.stderr)
+
+
+    def test_6_kibontas_nem_ir_felul_adatot(self):
+        """A kiadási zip meglévő mappára bontva nem változtat felhasználói adatot; adatot tartalmazó zipet a csomagoló elutasít."""
+        import zipfile
+        sys.path.insert(0, os.path.join(REPO, 'eszkozok'))
+        import csomag, ellenoriz_kibontas
+        zp = os.path.join(self.tmp, 'helyi_optimalizalo.zip')
+        self.assertIsNone(ellenoriz_kibontas.vizsgal(zp))
+        with zipfile.ZipFile(zp) as z: nevek = z.namelist()
+        self.assertFalse([n for n in nevek if n.endswith(('adatok/sessions.json', 'adatok/megoldas.json')) or n.endswith('helyi_optimalizalo/felev_adatok.xlsx')], nevek)
+        for tiltott in ('adatok/sessions.json', 'adatok/megoldas.json', 'adatok/bea_occ.json', 'felev_adatok.xlsx', 'beallitasok/orarend-beallitasok.json', 'eredmeny/2027-01-10_1015/megoldas.json'):
+            rossz = os.path.join(self.tmp, 'rossz.zip')
+            with zipfile.ZipFile(rossz, 'w') as z: z.writestr('helyi_optimalizalo/program/run.py', '#'); z.writestr('helyi_optimalizalo/' + tiltott, 'x')
+            with self.assertRaises(SystemExit, msg=tiltott): csomag.ellenoriz(rossz)
+            self.assertIsNotNone(ellenoriz_kibontas.vizsgal(rossz), tiltott)
+
+    def test_7_minta_futas_nem_nyul_az_adatokhoz(self):
+        """A --minta futás a minta mappából dolgozik, az adatok mappát nem változtatja, és a felület jelzi a minta-adatot."""
+        import build_html
+        adat = {f: bajt(self.adat, f) for f in os.listdir(self.adat) if os.path.isfile(os.path.join(self.adat, f))}
+        r = py(os.path.join(self.pkg, 'program', 'run.py'), '--minta', '--mod', 'teljes', '--perc', '0.15', '--nem-nyit')
+        self.assertIn('MINTA-ADATOK', r.stdout)
+        mf = sorted(glob.glob(os.path.join(self.pkg, 'eredmeny', 'MINTA_*')))
+        self.assertTrue(mf, 'a minta-futás eredménye MINTA_ kezdetű mappába kerül')
+        self.assertEqual(adat, {f: bajt(self.adat, f) for f in os.listdir(self.adat) if os.path.isfile(os.path.join(self.adat, f))}, 'az adatok mappa nem változhat')
+        with open(os.path.join(mf[-1], 'orarend-bongeszo.html'), encoding='utf-8') as f: self.assertIn('"minta":true', f.read())
+        # valódi (nem minta) adatkészletnél nincs jelzés
+        P = jbe(mf[-1], 'sessions.json'); P['keszlet'] = '2027-01-10_101500'; vs = os.path.join(self.tmp, 'valodi_sessions.json'); vh = os.path.join(self.tmp, 'valodi.html')
+        with open(vs, 'w', encoding='utf-8') as f: json.dump(P, f, ensure_ascii=False)
+        build_html.build(vs, os.path.join(mf[-1], 'megoldas.json'), None, os.path.join(self.adat, 'template.html'), vh, 'helyi-teszt')
+        with open(vh, encoding='utf-8') as f: self.assertIn('"minta":false', f.read())
+
+    def test_8_nincs_betoltott_felev(self):
+        """Frissen kibontott csomagban (nincs adatok/sessions.json) a futtatás érthető üzenettel áll meg, és semmit sem hoz létre az adatok mappában."""
+        import zipfile
+        uj = os.path.join(self.tmp, 'friss'); os.makedirs(uj)
+        with zipfile.ZipFile(os.path.join(self.tmp, 'helyi_optimalizalo.zip')) as z: z.extractall(uj)
+        pkg = os.path.join(uj, 'helyi_optimalizalo'); elotte = sorted(os.listdir(os.path.join(pkg, 'adatok')))
+        r = py(os.path.join(pkg, 'program', 'run.py'), '--mod', 'teljes', '--nem-nyit', check=False)
+        self.assertNotEqual(r.returncode, 0); self.assertIn('Még nincs betöltött félév', r.stdout + r.stderr); self.assertIn('minta_futtat.bat', r.stdout + r.stderr)
+        self.assertEqual(elotte, sorted(os.listdir(os.path.join(pkg, 'adatok')))); self.assertEqual(elotte, ['template.html'])
+        r = py(os.path.join(pkg, 'program', 'felev.py'), 'betolt', os.path.join(pkg, 'felev_adatok.xlsx'), check=False)
+        self.assertEqual(r.returncode, 1); self.assertIn('felev_adatok_minta.xlsx', r.stdout)
 
 
 if __name__ == '__main__':
