@@ -78,6 +78,11 @@ jobs:
         run: |
           call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\futtat.bat 0.3 < NUL
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 1 || exit /b 1
+      - name: kozzetesz.bat (közzétételi csomag a legutóbbi futásból, PDF-fel)
+        shell: cmd
+        run: |
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\kozzetesz.bat < NUL
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_kozzetetel.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo || exit /b 1
       - name: ujratervez.bat (minimális változtatás)
         shell: cmd
         run: |

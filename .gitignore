@@ -12,8 +12,10 @@ problem.json
 data.json
 helyi_adatok.json
 orarend-beallitasok*.json
+orarend-kozzetetel*.json
 adatok/
 eredmeny/
+kozzetetel/
 beallitasok/
 igenyek/
 igeny_*.json

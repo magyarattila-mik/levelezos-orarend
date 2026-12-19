@@ -7,7 +7,7 @@ Mire való?
 
 Mi kell hozzá?
   Windows és Python 3.9 vagy újabb (https://www.python.org/downloads/, a telepítőben: "Add python.exe to PATH").
-  Az első indítás internetet igényel: a program letölti az OR-Tools és az openpyxl csomagot.
+  Az első indítás internetet igényel: a program letölti az OR-Tools, az openpyxl és a reportlab csomagot.
   A csomagok a %LOCALAPPDATA%\levelezos_orarend\venv mappába kerülnek, nem ebbe a (szinkronizált) mappába.
 
 Használat
@@ -25,6 +25,28 @@ Használat
        eredmeny\...\orarendjavaslat.xlsx                        évfolyamonkénti rács, összefoglaló
        eredmeny\...\oktatoi_orarendek_javaslat.xlsx             oktatói lapok
        eredmeny\...\megoldas.json, sol.json, beallitasok.json   a futás adatai (visszakereshetőség)
+
+Közzététel egy lépésben
+  kozzetesz.bat      a kész órarendből elkészíti a közzétételi csomagot a kozzetetel\ÉÉÉÉ-HH-NN_ÓÓPPMM mappába:
+       <KÉPZÉS>_<félév>.xlsx       képzésenként egy munkafüzet, évfolyamonként egy lap (rács, online/személyes sor,
+                                   tárgylista, teremkód), kézzel tovább szerkeszthető
+       oktatok_orarendje.xlsx      oktatónként egy lap
+       neptun_rogzites.xlsx        kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez,
+                                   "Rögzítve" oszloppal a kipipáláshoz, és kurzusonkénti összesítő
+       pdf\                        ugyanezek PDF-ben (fekvő A4, laponként egy oldal), a kari oldalra feltölthetően
+       OSSZEFOGLALO.txt            mi készült, miből, és a figyelmeztetések (átfedés, terem nélküli óra, létszám > terem)
+  Miből dolgozik? A legfrissebből az alábbiak közül, és ki is írja, melyikből:
+       - a böngészőben a "Közzétételi csomag" gombbal mentett orarend-kozzetetel.json (a kézi módosításokkal együtt;
+         maradhat a Letöltések mappában, vagy áttehető a beallitasok mappába),
+       - a legutóbbi futás eredménye (eredmeny mappa).
+     Ha a böngészőben kézzel módosítottál az órarenden, előbb nyomd meg ott a "Közzétételi csomag" gombot
+     (a szerkesztősávon vagy a Beállítások nézetben), utána indítsd el a kozzetesz.bat fájlt.
+     Egy adott fájl vagy eredménymappa a kozzetesz.bat fájlra húzva is megadható.
+  A feliratok a beallitasok\kozzetetel.json fájlban írhatók át (az első futás létrehozza): a félév jele, a képzések
+     teljes neve (például "PI BSc": "Programtervező informatikus BSc"), a kieső hetek megjegyzése (például "Húsvét"),
+     az első hét neve, egyedi teremkódok és a lap alján álló megjegyzés.
+  A PDF-ekhez a reportlab csomag kell, a kozzetesz.bat az első alkalommal letölti (internet kell hozzá).
+  Kipróbálás kitalált adatokkal:  kozzetesz.bat minta
 
 Új félév
   1. Töltsd ki a felev_adatok.xlsx munkafüzetet a csomag mappájában. Ha még nincs ilyened, másold ide a

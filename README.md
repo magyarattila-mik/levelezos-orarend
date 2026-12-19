@@ -26,6 +26,7 @@ Három védelem van:
 | `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek. |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
 | `optimalizalo/program/igeny.py`, `igenyurlap.html` | Oktatói igénybekérés: `igeny.py urlap` a munkafüzetből egyfájlos, offline kitölthető űrlapot készít (`igenyurlap.html` a sablon, `/*URLAP*/` helyőrzővel), `igeny.py begyujt` a visszakapott `igeny_*.json` válaszokat ellenőrzi és a munkafüzet Tárgyak és Oktatók lapjára írja. A bekérés szabályai két helyen vannak, egyezniük kell: az űrlap `hibak()` függvénye és az `igeny.py` `ellenoriz()` függvénye. |
+| `optimalizalo/program/kozzetesz.py`, `kozzetesz.bat` | Közzétételi csomag egy lépésben: képzésenkénti Excel és PDF, oktatói órarend, Neptun-rögzítési lista. Forrása a böngésző „Közzétételi csomag” gombjával mentett `orarend-kozzetetel.json` vagy a legutóbbi futás. Az Excel és a PDF ugyanabból a lapmodellből (`lapmodell`) készül. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
@@ -128,4 +129,5 @@ nem tud: egy oktató két telephely közötti utazása egy napon belül, és tel
 ## Ismert korlátok
 
 - Az eredménymappák neve perc pontosságú: két, ugyanabban a percben befejezett futás ugyanabba a mappába ír.
+- A közzétételi csomag a böngészőből két lépés (mentés gombbal, majd `kozzetesz.bat`), mert a böngésző maga nem ír Excel- és PDF-fájlt; az e-learning tárgyak (alkalom nélkül) a tárgylistába nem kerülnek be, csak figyelmeztetés jelzi őket.
 - A CP-SAT megoldó nem bizonyít optimumot; hosszabb időkeret általában jobb eredményt ad.
