@@ -61,13 +61,14 @@ m = cp_model.CpModel(); xv = {}; per = collections.defaultdict(list); cost = []
 INP = [s for s in S if s['m'] == 1]
 for s in INP:
     cs = compat(s); A = s['d'] * 12 + s['t']
-    free = [r for r in cs if not any(c['type'] == 'room' and c['who'] == r and DATES.index(c['date']) == s['d'] and s['t'] < c['t1'] and c['t0'] < s['t'] + s['len'] for c in CONS)]
+    free = [r for r in cs if not any(c['type'] == 'room' and c['who'] in r.split('+') + [r] and DATES.index(c['date']) == s['d'] and s['t'] < c['t1'] and c['t0'] < s['t'] + s['len'] for c in CONS)]
     if not free: err.append(('nincs szabad terem (minden megfelelő terem foglalt)', s['name'], s['mono'], DATES[s['d']])); s['noroom'] = True; continue
     cs = free
     for r in cs:
         v = m.NewBoolVar(''); xv[s['id'], r] = v
-        per[r].append(m.NewOptionalFixedSizeIntervalVar(A, s['len'], v, ''))
-        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) - (10 if r == s['reqroom'] else 0)
+        for part in r.split('+'):      # összenyitható terem (pl. A227+A228): a részeit is lefoglalja
+            per[part].append(m.NewOptionalFixedSizeIntervalVar(A, s['len'], v, ''))
+        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) + (20 if '+' in r else 0) - (10 if r == s['reqroom'] else 0)
         cost.append(c * v)
     m.AddExactlyOne(xv[s['id'], r] for r in cs)
 for r, iv in per.items(): m.AddNoOverlap(iv)

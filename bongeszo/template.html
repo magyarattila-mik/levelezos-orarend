@@ -306,6 +306,8 @@ const DAYN = ['péntek','szombat'];
 const NW = D.dates.length/2;
 const GAPS = {'03-26':'húsvét','04-30':'május 1.'};
 const ROOMCAP = Object.fromEntries(D.rooms.map(r=>[r[0],r[1]]));
+// Összenyitható terem (pl. A227+A228): a részeivel is ütközik.
+function roomHit(a,b){ if(a===b) return true; if(!a||!b||(a.indexOf('+')<0&&b.indexOf('+')<0)) return false; const pa=a.split('+'); return b.split('+').some(x=>pa.includes(x)); }
 const ROOMTYPE = {L:'előadóterem',P:'gépterem',S:'speciális labor'};
 let COHS = Object.keys(D.size).sort((a,b)=>a.localeCompare(b,'hu'));
 const SIZE0 = Object.assign({}, D.size), TEA0 = Object.assign({}, D.teachers);   // az adatkészlet eredeti évfolyamai és oktatói
@@ -380,7 +382,7 @@ function analyze(ver){
     if ((a.p==='péntek'&&a.d%2===1)||(a.p==='szombat'&&a.d%2===0)) add('Oktatói napigény nem teljesül','figy',`${tname(a.o)}: ${a.n}, kért: ${a.p}, kapott: ${dLong(a.d)}`,[i]);
     for (let j=i+1;j<L.length;j++){ const b=L[j]; if(!overlap(a,b)||a.c===b.c) continue;
       if (a.o===b.o) add('Oktatóütközés','hiba',`${tname(a.o)}: ${lab(a)} és ${b.s} ${timeOf(b)}`,[i,j]);
-      if (a.r && a.r===b.r) add('Teremütközés','hiba',`${a.r}: ${lab(a)} és ${lab(b)}`,[i,j]);
+      if (a.r && roomHit(a.r,b.r)) add('Teremütközés','hiba',`${a.r}: ${lab(a)} és ${lab(b)}`,[i,j]);
       const com=a.h.filter(c=>b.h.includes(c));
       if (com.length){ const hard=com.filter(c=>a.y[c]==='K'&&b.y[c]==='K');
         if (hard.length) add('Kötelező tárgyak ütköznek','hiba',`${hard.join(', ')}: ${lab(a)} és ${lab(b)}`,[i,j]);
@@ -777,11 +779,11 @@ function probe(s, d, t, m=s.m){
     if (!(t<b.t+b.l && b.t<t+s.l) || b.c===s.c) continue;
     if (b.o===s.o) hard('oktatóütközés: '+b.s);
     if (com.length){ if(com.some(c=>s.y[c]==='K'&&b.y[c]==='K')) hard(`évfolyamütközés: ${b.s} (${com[0]})`); else soft(`választható tárgy ütközik: ${b.s}`); }
-    if (s.r && b.r===s.r) roomBusy=true; }
+    if (s.r && roomHit(b.r,s.r)) roomBusy=true; }
   if (m===1 && (roomBusy||!s.r) && !freeRoom(s,d,t)) soft('nincs szabad megfelelő terem');
   return {sev, why, roomBusy};
 }
-function roomFree(r, s, d, t){ return !E.cons.some(c=>c.type==='room'&&c.who===r&&c.d===d&&t<c.t1&&c.t0<t+s.l) && !sess().some(b=>b!==s && b.r===r && b.d===d && t<b.t+b.l && b.t<t+s.l); }
+function roomFree(r, s, d, t){ return !E.cons.some(c=>c.type==='room'&&roomHit(c.who,r)&&c.d===d&&t<c.t1&&c.t0<t+s.l) && !sess().some(b=>b!==s && roomHit(b.r,r) && b.d===d && t<b.t+b.l && b.t<t+s.l); }
 function roomsFor(s){ if(!s.need) return D.rooms.map(r=>r[0]); if(s.need.startsWith('S:')) return [s.need.slice(2)];
   const mx=Math.max(...D.rooms.filter(r=>r[2]===s.need).map(r=>r[1])), need=Math.min(s.sz||0, mx);
   return D.rooms.filter(r=>r[2]===s.need && r[1]>=need).sort((a,b)=>(/^(I|PC)/.test(b[0])-/^(I|PC)/.test(a[0]))||a[1]-b[1]).map(r=>r[0]); }
