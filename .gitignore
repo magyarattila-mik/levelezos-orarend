@@ -17,6 +17,8 @@ adatok/
 eredmeny/
 kozzetetel/
 beallitasok/
+igenyek/
+igeny_*.json
 kimenet/
 
 # --- Előállított és helyi fájlok ---

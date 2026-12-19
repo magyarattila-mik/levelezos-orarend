@@ -18,6 +18,8 @@ SAJAT = {   # a felhasználó fájljai: ezek egyike sem változhat
     'eredmeny/2027-01-10_1015/megoldas.json': '[1]',
     'eredmeny/2027-01-10_1015/orarend-bongeszo.html': '<html>valódi</html>',
     'elozo_verzio/2026-12-19_154000/program/run.py': '# régi',
+    'igenyek/valaszok/igeny_XX.json': '{"valodi": "oktatói válasz"}',
+    'igenyek/kikuldes/igenyurlap.html': '<html>valódi űrlap</html>',
     'beallitasok/kozzetetel.json': '{"felev": "2026/27-2"}',
     'kozzetetel/2027-01-10_101500/OSSZEFOGLALO.txt': 'valódi közzétételi csomag',
 }

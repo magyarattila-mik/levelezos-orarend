@@ -8,7 +8,9 @@ A kimenet determinisztikus (rögzített véletlenmag), ezért a tesztek ugyanazt
 import datetime, json, math, os, random, sys
 
 SLOTS = ['08:00', '08:45', '09:45', '10:30', '11:30', '12:15', '13:30', '14:15', '15:15', '16:00', '17:00', '17:45']
-ROOMS = [['E1', 80, 'L'], ['E2', 50, 'L'], ['E3', 36, 'L'], ['E4', 24, 'L'], ['G1', 40, 'P'], ['G2', 30, 'P'], ['G3', 20, 'P'], ['L1', 20, 'S']]
+ROOMS = [['E1', 80, 'L'], ['E2', 50, 'L'], ['E3', 36, 'L'], ['E4', 24, 'L'], ['G1', 40, 'P'], ['G2', 30, 'P'], ['G3', 20, 'P'], ['L1', 20, 'S'], ['Z1', 30, 'L'], ['ZG1', 20, 'P']]
+SITE = {'Példa MSc 2': 'Zalaegerszeg'}; ROOMSITE = {'Z1': 'Zalaegerszeg', 'ZG1': 'Zalaegerszeg'}      # a többi Veszprém
+DAYRULE = {'Minta MSc 2': 'kötelező: szombat', 'Példa MSc 2': 'kötelező: szombat'}
 SIZE = {'Minta BSc 2': 38, 'Minta BSc 4': 27, 'Minta BSc 6': 18, 'Példa BSc 2': 33, 'Példa BSc 4': 22, 'Minta MSc 2': 14, 'Példa MSc 2': 9}
 TEACHERS = [('MA', 'Dr. Minta Aladár'), ('PB', 'Példa Borbála'), ('TE', 'Dr. Teszt Elek'), ('PP', 'Próba Piroska'), ('KG', 'Dr. Kitalált Gedeon'),
             ('MI', 'Mintás Ilona'), ('SO', 'Dr. Sablon Ottó'), ('VV', 'Vázlat Vilma'), ('HH', 'Dr. Helyőrző Hugó'), ('ME', 'Minta Emese'),
@@ -38,6 +40,7 @@ def general(seed=2030):
         t = n % len(TOPICS); lvl = 'I.' if n < len(TOPICS) else ('II.' if n < 2 * len(TOPICS) else 'III.'); n += 1
         mono = TEACHERS[R.randrange(len(TEACHERS))][0]; split = list(R.choice(SPLITS)); zh = len(split) > 1 and R.random() < .6
         kind = R.choice(['L', 'L', 'L', 'P', 'P', 'S:L1' if sum(SIZE[c] for c in cs) <= 20 else 'L'])
+        if kind == 'S:L1' and cs[0] in SITE: kind = 'P'      # a labor veszprémi
         mode = R.choice([None, None, None, 1, 0]) if kind == 'L' else R.choice([None, 1, 1])
         rows.append(dict(code='MINTA%03d' % (100 + n), name=f'{TOPICS[t]} {lvl}', short=f'{ABBR[t]}{lvl.count("I")}', mono=mono, cohs=cs, typ=typ, split=split, zh=zh, need=kind, mode=mode,
                          daypref=R.choice(['bármelyik', 'bármelyik', 'péntek', 'szombat'])))
@@ -47,7 +50,7 @@ def general(seed=2030):
         row([a, b], {a: 'K', b: 'K'}); row([a, b], {a: 'K', b: 'KV'})      # közös tárgyak
     for c in ('Minta BSc 6', 'Minta MSc 2', 'Példa BSc 4'):
         row([c], {c: 'KV'}); row([c], {c: 'KV'})                           # választható tárgyak
-    S = []; notes = []; mx = {t: max(r[1] for r in ROOMS if r[2] == t) for t in 'LP'}
+    S = []; notes = []; mx = {t: max(r[1] for r in ROOMS if r[2] == t and r[0] not in ROOMSITE) for t in 'LP'}
     for ri, r in enumerate(rows):
         sz = sum(SIZE[c] if r['typ'][c] == 'K' else math.ceil(SIZE[c] / 2) for c in r['cohs']); mode = r['mode']
         if r['need'] == 'P' and sz > mx['P'] and mode is None:
@@ -55,8 +58,9 @@ def general(seed=2030):
         for k, L in enumerate(r['split']):
             z = r['zh'] and k == len(r['split']) - 1
             S.append(dict(id=len(S), row=ri, k=k, code=r['code'], name=r['name'], short=r['short'], teacher=name[r['mono']], mono=r['mono'], cohs=r['cohs'], typ=r['typ'], len=L, zh=z,
-                          fix=None, ws=None, mode=(1 if z else mode), need=r['need'], size=sz, reqroom=('L1' if r['need'] == 'S:L1' else ''), daypref=r['daypref'], busy=busy[r['mono']]))
-    return dict(keszlet='minta', dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S)})
+                          fix=None, ws=None, mode=(1 if z else mode), need=r['need'], size=sz, reqroom=('L1' if r['need'] == 'S:L1' else ''), daypref=r['daypref'], why=('Kitalált indoklás: eszközigényes gyakorlat.' if r['mode'] == 1 else ''), busy=busy[r['mono']], site=SITE.get(r['cohs'][0], 'Veszprém')))
+    return dict(keszlet='minta', dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S)},
+                site={c: SITE.get(c, 'Veszprém') for c in SIZE}, roomSite={r[0]: ROOMSITE.get(r[0], 'Veszprém') for r in ROOMS}, dayrule={c: DAYRULE.get(c, 'nincs') for c in SIZE})
 
 
 if __name__ == '__main__':

@@ -6,6 +6,7 @@ Eredmény (a --ki mappában):
   helyi_optimalizalo.zip         a kiadási csomag
   helyi_optimalizalo/            ugyanez kicsomagolva
   orarend-bongeszo-minta.html    az egyfájlos, offline böngészős felület a minta-órarenddel (csak ha --perc > 0)
+  igenyurlap-minta/igenyurlap.html   az oktatói igénybekérő űrlap a minta-munkafüzetből
 
 FONTOS SZABÁLY: a csomagban nincs olyan fájl, amely kibontáskor valódi adat helyére kerülhetne. A kitalált adatkészlet
 a minta/ mappában van (sessions.json, megoldas.json, felev_adatok_minta.xlsx); az adatok/ mappába csak a felület sablonja
@@ -23,7 +24,7 @@ import argparse, glob, os, re, shutil, subprocess, sys, zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GYOKER = 'helyi_optimalizalo/'
 # Ami a felhasználóé: ilyen útvonal a csomagban nem szerepelhet (az adatok/template.html programfájl, az az egyetlen kivétel).
-VEDETT = re.compile(r'^(adatok/(?!template\.html$).+|felev_adatok\.xlsx|beallitasok/.+\.json|eredmeny/\d.*|elozo_verzio/.*|kozzetetel/.*|orarend-beallitasok.*\.json|orarend-kozzetetel.*\.json)$')
+VEDETT = re.compile(r'^(adatok/(?!template\.html$).+|felev_adatok\.xlsx|beallitasok/.+\.json|eredmeny/\d.*|elozo_verzio/.*|orarend-beallitasok.*\.json|orarend-kozzetetel.*\.json|kozzetetel/.*|igenyek/.*)$')
 
 
 def ellenoriz(zip_utvonal):
@@ -39,7 +40,7 @@ def main():
     a = ap.parse_args(); out = os.path.abspath(a.ki); pkg = os.path.join(out, 'helyi_optimalizalo'); minta = os.path.join(pkg, 'minta')
     if os.path.exists(pkg): shutil.rmtree(pkg)
     os.makedirs(out, exist_ok=True)
-    shutil.copytree(os.path.join(REPO, 'optimalizalo'), pkg, ignore=shutil.ignore_patterns('__pycache__', 'adatok', 'eredmeny', 'beallitasok', 'kozzetetel', 'minta', 'felev_adatok.xlsx'))
+    shutil.copytree(os.path.join(REPO, 'optimalizalo'), pkg, ignore=shutil.ignore_patterns('__pycache__', 'adatok', 'eredmeny', 'beallitasok', 'kozzetetel', 'minta', 'igenyek', 'felev_adatok.xlsx'))
     for d in ('adatok', 'beallitasok', 'eredmeny', 'minta'): os.makedirs(os.path.join(pkg, d))
     with open(os.path.join(pkg, 'VERZIO.txt'), 'w', encoding='utf-8') as f: f.write(a.verzio + '\n')
     lista = os.path.join(REPO, 'kiadasok', a.verzio + '.md')
@@ -56,6 +57,9 @@ def main():
                 'felev_adatok_minta.xlsx: kitöltött példa a félévi munkafüzetre. Saját félévhez másold a csomag mappájába\n'
                 'felev_adatok.xlsx néven, írd át, majd indítsd el a betolt.bat fájlt.\n'
                 'A mappa tartalmát a frissit.bat minden frissítéskor lecseréli, ide ne tegyél saját fájlt.\n')
+    # az oktatói igénybekérő űrlap a minta-munkafüzetből (a böngészős tesztek ezen futnak); a csomagba nem kerül bele
+    subprocess.run([sys.executable, os.path.join(pkg, 'program', 'igeny.py'), 'urlap', os.path.join(minta, 'felev_adatok_minta.xlsx'), '--ki', os.path.join(out, 'igenyurlap-minta'),
+                    '--hatarido', '2030. január 15. 9:00', '--kapcsolat', 'tanulmanyi@pelda.example'], check=True)
     html = None
     if a.perc > 0:
         subprocess.run([sys.executable, os.path.join(pkg, 'program', 'run.py'), '--minta', '--mod', 'teljes', '--perc', str(a.perc), '--nem-nyit'], check=True)

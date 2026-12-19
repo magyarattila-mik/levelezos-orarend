@@ -8,7 +8,7 @@ szerkesztésére, valamint helyi optimalizáló (Google OR-Tools CP-SAT), amely 
 ## Adatvédelem: mi kerülhet a repóba
 
 **Csak kód és kitalált minta-adat.** Nem kerülhet be Neptun-export, létszámlista névvel, oktatói kitöltés,
-valódi órarend (`sessions.json`, `megoldas.json`, `bea_occ.json`, `orarend-kozzetetel.json`), Excel-, PDF- vagy zip-fájl. A valódi félévi adatok
+valódi órarend (`sessions.json`, `megoldas.json`, `bea_occ.json`), Excel-, PDF- vagy zip-fájl. A valódi félévi adatok
 helye a NextCloud-mappa.
 
 Három védelem van:
@@ -23,8 +23,9 @@ Három védelem van:
 | Mappa | Tartalom |
 |---|---|
 | `bongeszo/template.html` | A teljes böngészős felület egyetlen fájlban (HTML, CSS, JavaScript). Az adat a `/*DATA*/` helyőrző helyére kerül. |
-| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, nézetek. |
+| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek. |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
+| `optimalizalo/program/igeny.py`, `igenyurlap.html` | Oktatói igénybekérés: `igeny.py urlap` a munkafüzetből egyfájlos, offline kitölthető űrlapot készít (`igenyurlap.html` a sablon, `/*URLAP*/` helyőrzővel), `igeny.py begyujt` a visszakapott `igeny_*.json` válaszokat ellenőrzi és a munkafüzet Tárgyak és Oktatók lapjára írja. A bekérés szabályai két helyen vannak, egyezniük kell: az űrlap `hibak()` függvénye és az `igeny.py` `ellenoriz()` függvénye. |
 | `optimalizalo/program/kozzetesz.py`, `kozzetesz.bat` | Közzétételi csomag egy lépésben: képzésenkénti Excel és PDF, oktatói órarend, Neptun-rögzítési lista. Forrása a böngésző „Közzétételi csomag” gombjával mentett `orarend-kozzetetel.json` vagy a legutóbbi futás. Az Excel és a PDF ugyanabból a lapmodellből (`lapmodell`) készül. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
@@ -67,6 +68,11 @@ Egy új kemény feltételt öt helyen kell felvenni, különben a felület és a
 - Igények nézet: `E.prefs`, az alkalomlista ebből épül újra (`rebuildOpt`).
 - Böngészős optimalizáló: `makeOptimizer` (szimulált hűtés, kiszorítási láncos javítás), Web Workerben fut.
 - A mentett beállításfájl (`orarend-beallitasok.json`) viszi át a súlyokat, korlátozásokat, rögzítéseket és igényeket a helyi optimalizálóba.
+- Változások nézet (`viewChanges`): `vDiff` két alkalomlistát vet össze tartalom szerint (tárgykód + oktató + évfolyamok, nem sorszám), ebből készül a
+  hallgatói és oktatói értesítő (`vMsgCoh`, `vMsgTea`) és a Neptunban átírandó sorok listája (`vNeptun`). A viszonyítási alap az adatkészlet kiinduló
+  állapota, egy rögzített közzétett állapot (`lev-orarend-kozzetett-v1` a böngésző helyi tárolójában), vagy betöltött pillanatkép-, illetve HTML-fájl.
+- Összenyitható terem (a neve `+` jellel, például `A227+A228`): a `roomHit` függvényen át a részeivel együtt foglalt az ellenőrzésben, a szabad terem
+  keresésében, az eseti korlátozásoknál és a böngészős optimalizálóban (`rgrp`, `rocc`) is.
 
 ## A felhasználó adatainak védelme a csomagban
 
@@ -78,7 +84,7 @@ ugyanazon a néven volt a csomagban (`adatok/sessions.json`, `adatok/megoldas.js
   `template.html` kerül.
 - Ezt az `eszkozok/csomag.py` `VEDETT` listája kényszeríti ki (hibával megáll), az `eszkozok/ellenoriz_kibontas.py`
   pedig tényleges kibontással ellenőrzi a tesztekben és a kiadás előtt. Új felhasználói fájlfajta bevezetésekor
-  mindkettőt bővíteni kell.
+  mindkettőt bővíteni kell. Az oktatói igénybekérés mappája (`igenyek/`: kiküldött űrlap, válaszok, mentések) is védett.
 - A minta a `minta_futtat.bat` (`run.py --minta`) indítóval próbálható ki: az `adatok` mappához nem nyúl, az
   eredmény `eredmeny/MINTA_<időbélyeg>` mappába kerül.
 - Ha a felület minta-adatot mutat (`keszlet == "minta"`), a tetején jelzősáv áll, a lap címe `MINTA`-val kezdődik,
@@ -111,6 +117,14 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 
 Az automata tesztek kitalált adaton futnak, ezért a valódi adatokon végzett kézi próba nem hagyható ki: a valódi félév
 nagyobb és szorosabb, mint a minta.
+
+## Telephely
+
+Az évfolyamnak és a teremnek telephelye van (Veszprém, Zalaegerszeg, Nagykanizsa; a munkafüzet Évfolyamok és Termek
+lapján, üresen Veszprém). Az adatkészletben `site` (évfolyam → telephely), `roomSite` (terem → telephely), az
+alkalmakon `site` (az első évfolyam telephelye). Egy tárgy csak a saját telephelyén kap termet: ezt az `out.py`
+teremkiosztása, a `solve.py` telephelyenkénti teremkészlete, a felület `roomsFor()` függvénye és az igénybekérő űrlap teremlistája érvényesíti. Amit a modell még
+nem tud: egy oktató két telephely közötti utazása egy napon belül, és telephelyenként eltérő naptár.
 
 ## Ismert korlátok
 

@@ -14,23 +14,29 @@ from openpyxl.worksheet.datavalidation import DataValidation
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DATA = os.path.join(ROOT, 'adatok')
 SLOTS = ['08:00', '08:45', '09:45', '10:30', '11:30', '12:15', '13:30', '14:15', '15:15', '16:00', '17:00', '17:45']   # a napi 12 tanóra kezdete
 TYPN = {'L': 'előadó', 'P': 'gépterem', 'S': 'speciális'}; TYPC = {v: k for k, v in TYPN.items()}
+SITES = ['Veszprém', 'Zalaegerszeg', 'Nagykanizsa']; SITE0 = SITES[0]      # telephelyek; az üres cella Veszprémet jelent
+DAYRULES = ['nincs', 'kötelező: szombat', 'csak péntek']                   # az évfolyam napszabálya az igénybekéréshez (MSc; tanárképzés)
 HEAD = {
     'Naptár': [('Dátum', 14), ('Nap', 10)],
-    'Évfolyamok': [('Évfolyam', 22), ('Létszám', 10)],
-    'Termek': [('Terem', 12), ('Férőhely', 10), ('Típus', 12)],
+    'Évfolyamok': [('Évfolyam', 22), ('Létszám', 10), ('Telephely', 14), ('Napszabály', 18)],
+    'Termek': [('Terem', 12), ('Férőhely', 10), ('Típus', 12), ('Telephely', 14)],
     'Oktatók': [('Monogram', 12), ('Név', 34), ('Nem ér rá (dátumok)', 60)],
     'Tárgyak': [('Kód', 16), ('Tárgy', 44), ('Rövid név', 14), ('Oktató (monogram)', 12), ('Évfolyamok', 46), ('Órabontás', 18), ('Forma', 12),
-                ('Terem', 12), ('Napigény', 12), ('Rögzített napok', 34), ('Legkorábbi kezdés', 16)],
+                ('Terem', 12), ('Napigény', 12), ('Rögzített napok', 34), ('Legkorábbi kezdés', 16), ('Együtt oktatás', 16), ('Megjegyzés', 40), ('Indoklás (csak személyes)', 40)],
 }
 HELP = {
     'Naptár': 'A tanítási napok időrendben, hétvégénként egy péntek és az utána következő szombat. A kieső hétvégéket hagyd ki.',
-    'Évfolyamok': 'Minden évfolyam (órarendi csoport) a becsült létszámával. A Tárgyak lapon ezekre a nevekre kell hivatkozni.',
+    'Évfolyamok': 'Minden évfolyam (órarendi csoport) a becsült létszámával. A Tárgyak lapon ezekre a nevekre kell hivatkozni. '
+                  'Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa. Napszabály (az oktatói igénybekérés szabálya): '
+                  '"kötelező: szombat" (MSc: a kötelező tárgyak szombaton), "csak péntek" (tanárképzés), egyébként nincs.',
     'Termek': 'Típus: előadó, gépterem vagy speciális (labor, amelyet csak név szerint kérő tárgy kap meg). Összenyitható terem külön sorban, + jellel: '
-              '"A227+A228", az együttes férőhellyel; a részei is maradjanak külön sorban.',
+              '"A227+A228", az együttes férőhellyel; a részei is maradjanak külön sorban. '
+              'Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa; egy tárgy csak az évfolyama telephelyén kap termet.',
     'Oktatók': 'A tiltott napok ÉÉÉÉ-HH-NN alakban, vesszővel elválasztva. Csak a Naptár lapon szereplő napoknak van hatása.',
     'Tárgyak': 'Egy sor = egy tárgy egy oktatóval. Évfolyamok: "MI BSc 2:K; PI BSc 2:KV" (K kötelező, KV választható). Órabontás: "6+6+4ZH". '
                'Forma: mindegy / személyes / online. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
-               'Rögzített napok és legkorábbi kezdés: alkalmanként, pontosvesszővel (üresen hagyható), például "2027-02-19; ; 2027-04-09".',
+               'Rögzített napok és legkorábbi kezdés: alkalmanként, pontosvesszővel (üresen hagyható), például "2027-02-19; ; 2027-04-09". '
+               'Együtt oktatás (a másik oktató monogramja), Megjegyzés, Indoklás: tájékoztató adatok az oktatói igénybekérésből, az órarendet nem befolyásolják.',
 }
 
 
@@ -45,9 +51,13 @@ def sablon(src, dst):
         ws.cell(1, k, HELP[name]).alignment = Alignment(wrap_text=True, vertical='top'); ws.column_dimensions[CL(k)].width = 70; ws.row_dimensions[1].height = 75
         return ws
     sheet('Naptár', [[d, 'péntek' if i % 2 == 0 else 'szombat'] for i, d in enumerate(P['dates'])])
-    sheet('Évfolyamok', [[c, n] for c, n in sorted(P['size'].items())])
-    ws = sheet('Termek', [[n, c, TYPN[t]] for n, c, t in P['rooms']])
+    site = P.get('site', {}); rsite = P.get('roomSite', {}); rule = P.get('dayrule', {})
+    ws = sheet('Évfolyamok', [[c, n, site.get(c, SITE0), rule.get(c, DAYRULES[0])] for c, n in sorted(P['size'].items())])
+    for col, lst in (('C', SITES), ('D', DAYRULES)):
+        dv = DataValidation(type='list', formula1='"' + ','.join(lst) + '"', allow_blank=True); ws.add_data_validation(dv); dv.add(f'{col}2:{col}200')
+    ws = sheet('Termek', [[n, c, TYPN[t], rsite.get(n, SITE0)] for n, c, t in P['rooms']])
     dv = DataValidation(type='list', formula1='"előadó,gépterem,speciális"', allow_blank=False); ws.add_data_validation(dv); dv.add('C2:C200')
+    dv = DataValidation(type='list', formula1='"' + ','.join(SITES) + '"', allow_blank=True); ws.add_data_validation(dv); dv.add('D2:D200')
     busy = {}
     for s in S: busy.setdefault(s['mono'], set()).update(s['busy'])
     names = dict(P.get('monoName', {}))
@@ -62,7 +72,8 @@ def sablon(src, dst):
         out.append([f['code'], f['name'], f['short'], f['mono'], '; '.join(f"{c}:{f['typ'].get(c, 'K')}" for c in f['cohs']),
                     '+'.join(f"{s['len']}{'ZH' if s['zh'] else ''}" for s in v), {None: 'mindegy', 1: 'személyes', 0: 'online'}[mode], terem, f['daypref'] or 'bármelyik',
                     '; '.join(s['fix'] or '' for s in v) if any(s['fix'] for s in v) else '',
-                    '; '.join(SLOTS[s['ws']] if s['ws'] is not None else '' for s in v) if any(s['ws'] is not None for s in v) else ''])
+                    '; '.join(SLOTS[s['ws']] if s['ws'] is not None else '' for s in v) if any(s['ws'] is not None for s in v) else '',
+                    f.get('co', ''), f.get('note', ''), f.get('why', '')])
     ws = sheet('Tárgyak', out)
     for col, lst in (('G', 'mindegy,személyes,online'), ('I', 'bármelyik,péntek,szombat')):
         dv = DataValidation(type='list', formula1=f'"{lst}"', allow_blank=True); ws.add_data_validation(dv); dv.add(f'{col}2:{col}1000')
@@ -74,6 +85,12 @@ def _txt(v):
     if isinstance(v, (datetime.datetime, datetime.date)): return v.strftime('%Y-%m-%d')
     if isinstance(v, float) and v.is_integer(): return str(int(v))
     return str(v).strip()
+
+
+def _site(v):
+    t = _txt(v).lower()
+    if not t: return SITE0
+    return next((s for s in SITES if s.lower() == t), None)
 
 
 def _date(v):
@@ -107,13 +124,16 @@ def beolvas(path):
         if a.weekday() != 4 or (b - a).days != 1: err.append(f'Naptár: {dates[k]} és {dates[k + 1]} nem összetartozó péntek–szombat pár.')
     if len(dates) > 30: err.append('Naptár: legfeljebb 15 hétvége (30 nap) adható meg.')
     # Évfolyamok, termek, oktatók
-    size = {}
+    size, site, dayrule, rsite = {}, {}, {}, {}
     for i, r in rows('Évfolyamok'):
         c = _txt(r[0])
         try: n = int(float(_txt(r[1]))); assert n > 0
         except Exception: err.append(f'Évfolyamok {i}. sor: hiányzó vagy hibás létszám ({c}).'); continue
         if c in size: err.append(f'Évfolyamok {i}. sor: kétszer szerepel: {c}.')
-        size[c] = n
+        size[c] = n; st = _site(r[2]); ru = _txt(r[3]).lower() or DAYRULES[0]
+        if not st: err.append(f'Évfolyamok {i}. sor ({c}): a telephely {", ".join(SITES)} lehet.'); st = SITE0
+        if ru not in DAYRULES: err.append(f'Évfolyamok {i}. sor ({c}): a napszabály ezek egyike lehet: {"; ".join(DAYRULES)}.'); ru = DAYRULES[0]
+        site[c] = st; dayrule[c] = ru
     rooms = []
     for i, r in rows('Termek'):
         n, t = _txt(r[0]), TYPC.get(_txt(r[2]).lower())
@@ -121,7 +141,9 @@ def beolvas(path):
         except Exception: err.append(f'Termek {i}. sor: hibás férőhely ({n}).'); continue
         if not t: err.append(f'Termek {i}. sor: a típus előadó, gépterem vagy speciális lehet ({n}).'); continue
         if any(x[0] == n for x in rooms): err.append(f'Termek {i}. sor: kétszer szerepel: {n}.'); continue
-        rooms.append([n, c, t])
+        st = _site(r[3])
+        if not st: err.append(f'Termek {i}. sor ({n}): a telephely {", ".join(SITES)} lehet.'); continue
+        rooms.append([n, c, t]); rsite[n] = st
     for t in 'LP':
         if not any(r[2] == t for r in rooms): err.append(f'Termek: nincs egyetlen {TYPN[t]} sem.')
     tea = {}
@@ -138,10 +160,10 @@ def beolvas(path):
             else: busy.append(d)
         tea[m] = dict(name=_txt(r[1]), busy=sorted(set(busy)))
     # Tárgyak
-    S, notes = [], []
-    rn = {r[0]: r for r in rooms}; mx = {t: max([r[1] for r in rooms if r[2] == t] or [0]) for t in 'LP'}
+    S, notes, elter = [], [], []
+    rn = {r[0]: r for r in rooms}; mx = {(st, t): max([r[1] for r in rooms if r[2] == t and rsite[r[0]] == st] or [0]) for t in 'LP' for st in SITES}
     for ri, (i, r) in enumerate(rows('Tárgyak')):
-        code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
+        code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t, co, note, why = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
         if not code or not name: err.append(f'{w}: kód és név is kell.'); continue
         if mono not in tea: err.append(f'{w}: ismeretlen oktató: „{mono}” (vedd fel az Oktatók lapra).'); continue
         cohs, typ = [], {}
@@ -162,11 +184,18 @@ def beolvas(path):
         if mode == 'x': err.append(f'{w}: a forma mindegy, személyes vagy online lehet.'); continue
         day = day.lower() or 'bármelyik'
         if day not in ('bármelyik', 'péntek', 'szombat'): err.append(f'{w}: a napigény bármelyik, péntek vagy szombat lehet.'); continue
-        tl = terem.lower(); req = ''
+        tl = terem.lower(); req = ''; st = site[cohs[0]]
+        if len({site[c] for c in cohs}) > 1 and mode != 0:
+            warn.append(f'{w}: az évfolyamai több telephelyen vannak ({", ".join(sorted({site[c] for c in cohs}))}); személyes alkalom csak az első évfolyam telephelyén ({st}) kap termet.')
         if tl in ('', 'előadó', 'előadóterem'): need = 'L'
         elif tl == 'gépterem': need = 'P'
         elif terem in rn: need = 'S:' + terem if rn[terem][2] == 'S' else rn[terem][2]; req = terem
         else: err.append(f'{w}: ismeretlen terem: „{terem}”.'); continue
+        if req and rsite[req] != st: err.append(f'{w}: a kért terem ({req}) telephelye {rsite[req]}, az évfolyamé {st}.'); continue
+        if co and co not in tea: warn.append(f'{w}: az együtt oktató („{co}”) nincs az Oktatók lapon.')
+        kotelezo = [c for c in cohs if typ[c] == 'K']
+        if day != 'szombat' and any(dayrule[c] == DAYRULES[1] for c in kotelezo): elter.append(name)
+        if day != 'péntek' and any(dayrule[c] == DAYRULES[2] for c in cohs): elter.append(name)
         def per(txt, conv, what):
             parts = [x.strip() for x in txt.split(';')] if txt else []
             if len(parts) > len(blocks): err.append(f'{w}: több {what}, mint alkalom.'); return [None] * len(blocks)
@@ -184,13 +213,17 @@ def beolvas(path):
         for f in fx:
             if f in tea[mono]['busy']: err.append(f'{w}: a rögzített nap ({f}) az oktató tiltott napja.')
         sz = sum(size[c] if typ[c] == 'K' else math.ceil(size[c] / 2) for c in cohs)
-        cap = rn[need[2:]][1] if need.startswith('S:') else mx[need]
+        cap = rn[need[2:]][1] if need.startswith('S:') else mx[st, need]
+        if not cap:
+            if mode == 0 and not any(z for _, z in blocks): cap = sz        # tisztán online tárgyhoz nem kell terem
+            else: err.append(f'{w}: {st} telephelyen nincs {TYPN[need]} a Termek lapon (vedd fel, vagy legyen a tárgy online és ZH nélküli).'); continue
         if sz > cap:
             if mode is None and need == 'P': mode = 0; notes.append(['létszám > gépterem', name, tea[mono]['name'], f'{sz} fő > {cap}: online-ra állítva'])
             elif mode != 0: notes.append(['létszám > terem', name, tea[mono]['name'], f'{sz} fő > {cap}: személyes alkalomnál csoportbontás kell'])
         for k, (L, zh) in enumerate(blocks):
             S.append(dict(id=len(S), row=ri, k=k, code=code, name=name, short=short or name[:8].upper(), teacher=tea[mono]['name'], mono=mono, cohs=cohs, typ=typ, len=L, zh=zh,
-                          fix=fix[k], ws=ws[k], mode=(1 if zh else mode), need=need, size=sz, reqroom=req, daypref=day, busy=tea[mono]['busy']))
+                          fix=fix[k], ws=ws[k], mode=(1 if zh else mode), need=need, size=sz, reqroom=req, daypref=day, busy=tea[mono]['busy'], site=st, co=co, note=note, why=why))
+    if elter: warn.append(f'{len(elter)} tárgy napigénye eltér az évfolyama napszabályától (kötelező: szombat, illetve csak péntek): ' + ', '.join(elter[:6]) + (' …' if len(elter) > 6 else '') + '.')
     # terhelés: elfér-e egyáltalán
     if dates and S:
         load = {}
@@ -209,7 +242,8 @@ def beolvas(path):
         for m in tea:
             if m not in tl: warn.append(f"{tea[m]['name']} [{m}]: nincs tárgya.")
     if err: return None, err, warn
-    P = dict(keszlet=datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S'), dates=dates, slots=SLOTS, sessions=S, rooms=rooms, size=size, notes=notes, monoName={m: t['name'] for m, t in tea.items()})
+    P = dict(keszlet=datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S'), dates=dates, slots=SLOTS, sessions=S, rooms=rooms, size=size, notes=notes, monoName={m: t['name'] for m, t in tea.items()},
+             site=site, roomSite=rsite, dayrule=dayrule)
     return P, err, warn
 
 
@@ -227,7 +261,7 @@ def betolt(path, igen=False):
     os.makedirs(DATA, exist_ok=True); cur = os.path.join(DATA, 'sessions.json')
     if os.path.exists(cur):
         old = json.load(open(cur, encoding='utf-8'))
-        sig = lambda Q: [[s[k] for k in ('code', 'mono', 'k', 'len', 'zh', 'fix', 'ws', 'mode', 'need', 'size', 'daypref', 'busy', 'cohs', 'typ')] for s in Q['sessions']]
+        sig = lambda Q: [[s[k] for k in ('code', 'mono', 'k', 'len', 'zh', 'fix', 'ws', 'mode', 'need', 'size', 'daypref', 'busy', 'cohs', 'typ')] + [s.get('site', SITE0)] for s in Q['sessions']] + [sorted((Q.get('roomSite') or {}).items())]
         if old.get('dates') == P['dates'] and [list(r) for r in old.get('rooms', [])] == P['rooms'] and old.get('size') == P['size'] and sig(old) == sig(P):
             print('\nAz adatkészlet megegyezik a mostanival, nincs teendő.'); return 2
         if not igen:
