@@ -5,9 +5,10 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const mk = async hash => { const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } }); await p.goto(url(hash), { waitUntil: 'load' }); return p; };
   const p = await mk('beallitasok'); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
-  // A „kézi módosítások rögzítése” itt ki van kapcsolva: az előző újratervezés által elmozdított alkalmak is módosításnak számítanak,
-  // és rögzítve a következő korlátozás elől már nem tudnának kitérni (README: ismert korlátok). A rögzítést a 3) lépés vizsgálja.
-  await p.evaluate(() => { S.opt.lock = false });
+  // A „kézi módosítások rögzítése” végig be van kapcsolva. Egy valódi kézi áthelyezésnek a helyén kell maradnia,
+  // az optimalizáló által elmozdított alkalmaknak viszont a következő korlátozás elől ki kell tudniuk térni.
+  const kezi = await p.evaluate(() => { S.opt.lock = true; const L = D.versions.opt, ND = D.dates.length;
+    for (let i = L.length - 1; i >= 0; i--) { const s = L[i]; if (s.fx) continue; for (let d = ND - 1; d > 9; d--) for (let t = 0; t + s.l <= 12; t++) if (d !== s.d && probe(s, d, t).sev === 0) { moveTo(s, d, t); S.sel = null; return [s.i, s.d, s.t]; } } });
   // 1) a legforgalmasabb terem egy napra kiesik
   const c1 = await p.evaluate(() => { const L = D.versions.opt, cnt = {}; L.forEach(s => { if (s.r) { const k = s.r + '|' + s.d; cnt[k] = (cnt[k] || 0) + s.l; } }); const [k] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; const [r, d] = k.split('|');
     S.cd = { type: 'room', who: r, d: +d, t0: 0, t1: 12 }; editAct('consadd', {}); return [k, analyze('opt').M.hard, L.filter(s => consHits(s).length).length]; });
@@ -17,6 +18,8 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   let r = await run('runmin', 6);
   ok('újratervezés a teremkorlátozás után: nincs kemény hiba', !r.error && r.hard === 0, r);
   ok('csak annyi alkalom mozdult, amennyit a korlátozás érint', !r.error && r.moved <= c1[2], [r.moved, c1[2]]);
+  const jel = await p.evaluate(k => { const L = D.versions.opt; return [L.filter(s => isMod(s) && s.a).length, L.filter(isManual).map(s => s.i), JSON.stringify(Object.values(E.opt).filter(c => c.a).length)]; }, kezi);
+  ok('az optimalizáló lépései nem számítanak kézi módosításnak', jel[1].length === 1 && jel[1][0] === kezi[0] && jel[0] === +jel[2], jel);
   // 2) egy oktató egy napra kiesik, és egy szombat délután mindenkinek elmarad
   const c2 = await p.evaluate(() => { const L = D.versions.opt, s = L.find(x => !x.fx && x.l >= 4); S.cd = { type: 'tea', who: s.o, d: s.d, t0: 0, t1: 12 }; editAct('consadd', {}); S.cd = { type: 'all', who: '', d: 9, t0: 6, t1: 12 }; editAct('consadd', {});
     return [tname(s.o), dShort(s.d), analyze('opt').M.hard, L.filter(x => consHits(x).length).length]; });
@@ -27,6 +30,11 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   if (!r.error && (m[0] || m[1].length)) { console.log('  megj. első futás után maradt:', JSON.stringify(m)); r = await run('runmin', 20); m = await maradt(); }
   ok('második újratervezés: nem marad megsértett korlátozás', !r.error && m[0] === 0 && m[1].length === 0, [r, m]);
   await kep(p, 'ujratervezes');
+  ok('a valódi kézi módosítás mindkét újratervezés után a helyén van', await p.evaluate(k => { const s = D.versions.opt[k[0]]; return s.d === k[1] && s.t === k[2] && isManual(s) }, kezi));
+  // visszavonás: az újratervezés lépései egyben visszavonhatók, és a jelzések is visszaállnak
+  const elotte = await p.evaluate(() => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.a ? 1 : 0])));
+  await p.evaluate(() => undoLast()); await p.reload({ waitUntil: 'load' });
+  ok('újratöltés után megmarad, mi kézi és mi nem', await p.evaluate(k => { const L = D.versions.opt; return isManual(L[k[0]]) && L.filter(isManual).length === 1 }, kezi), await p.evaluate(() => [D.versions.opt.filter(isManual).length, D.versions.opt.filter(s => isMod(s) && s.a).length]));
   // 3) a rögzített alkalom teljes futás után is a helyén marad
   const sid = await p.evaluate(() => Math.floor(D.versions.opt.length / 2));
   const pin = await p.evaluate(i => { const s = D.versions.opt[i]; editAct('pin', { sid: String(i) }); return [s.d, s.t]; }, sid);
