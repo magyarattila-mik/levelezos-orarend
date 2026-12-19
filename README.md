@@ -91,7 +91,9 @@ mappa többi fájlja a valódi félév, az maradjon.
 
 ## Ismert korlátok
 
-- Az Igények nézetben átírt hosszúságú alkalom kézi módosításnak számít, ezért bekapcsolt „kézi módosítások
-  rögzítése” mellett az újratervezés nem mozdítja el akkor sem, ha közben az oktató tiltott napjára került.
+- Minden, a kiinduló órarendtől eltérő helyű alkalom „kézi módosításnak” számít, az is, amelyet egy korábbi
+  újratervezés mozdított el, vagy amelynek az Igények nézetben a hosszát írtad át. Bekapcsolt „kézi módosítások
+  rögzítése” mellett ezeket a következő újratervezés akkor sem mozdítja el, ha közben tiltott napra vagy eseti
+  korlátozás alá kerültek; ilyenkor a hiba megmarad, és a rögzítést ki kell kapcsolni.
 - Az eredménymappák neve perc pontosságú: két, ugyanabban a percben befejezett futás ugyanabba a mappába ír.
 - A CP-SAT megoldó nem bizonyít optimumot; hosszabb időkeret általában jobb eredményt ad.

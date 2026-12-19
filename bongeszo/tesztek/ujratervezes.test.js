@@ -5,6 +5,9 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const mk = async hash => { const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } }); await p.goto(url(hash), { waitUntil: 'load' }); return p; };
   const p = await mk('beallitasok'); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
+  // A „kézi módosítások rögzítése” itt ki van kapcsolva: az előző újratervezés által elmozdított alkalmak is módosításnak számítanak,
+  // és rögzítve a következő korlátozás elől már nem tudnának kitérni (README: ismert korlátok). A rögzítést a 3) lépés vizsgálja.
+  await p.evaluate(() => { S.opt.lock = false });
   // 1) a legforgalmasabb terem egy napra kiesik
   const c1 = await p.evaluate(() => { const L = D.versions.opt, cnt = {}; L.forEach(s => { if (s.r) { const k = s.r + '|' + s.d; cnt[k] = (cnt[k] || 0) + s.l; } }); const [k] = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]; const [r, d] = k.split('|');
     S.cd = { type: 'room', who: r, d: +d, t0: 0, t1: 12 }; editAct('consadd', {}); return [k, analyze('opt').M.hard, L.filter(s => consHits(s).length).length]; });
