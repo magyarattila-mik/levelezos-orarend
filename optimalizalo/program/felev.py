@@ -29,7 +29,9 @@ HELP = {
     'Évfolyamok': 'Minden évfolyam (órarendi csoport) a becsült létszámával. A Tárgyak lapon ezekre a nevekre kell hivatkozni. '
                   'Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa. Napszabály (az oktatói igénybekérés szabálya): '
                   '"kötelező: szombat" (MSc: a kötelező tárgyak szombaton), "csak péntek" (tanárképzés), egyébként nincs.',
-    'Termek': 'Típus: előadó, gépterem vagy speciális (labor, amelyet csak név szerint kérő tárgy kap meg). Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa; egy tárgy csak az évfolyama telephelyén kap termet.',
+    'Termek': 'Típus: előadó, gépterem vagy speciális (labor, amelyet csak név szerint kérő tárgy kap meg). Összenyitható terem külön sorban, + jellel: '
+              '"A227+A228", az együttes férőhellyel; a részei is maradjanak külön sorban. '
+              'Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa; egy tárgy csak az évfolyama telephelyén kap termet.',
     'Oktatók': 'A tiltott napok ÉÉÉÉ-HH-NN alakban, vesszővel elválasztva. Csak a Naptár lapon szereplő napoknak van hatása.',
     'Tárgyak': 'Egy sor = egy tárgy egy oktatóval. Évfolyamok: "MI BSc 2:K; PI BSc 2:KV" (K kötelező, KV választható). Órabontás: "6+6+4ZH". '
                'Forma: mindegy / személyes / online. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
