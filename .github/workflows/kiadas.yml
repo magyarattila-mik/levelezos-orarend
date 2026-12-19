@@ -39,6 +39,7 @@ jobs:
         run: |
           pip install -r requirements.txt
           python eszkozok/csomag.py --perc 2 --verzio "$VERZIO"
+          python eszkozok/ellenoriz_kibontas.py dist/helyi_optimalizalo.zip
       - name: Tesztek a kiadandó felületen
         run: |
           npm ci

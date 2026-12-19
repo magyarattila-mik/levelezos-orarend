@@ -1,6 +1,9 @@
 """Helyi órarend-optimalizáló: beállítások beolvasása -> CP-SAT -> ellenőrzés, termek, Excel -> böngésző.
 
-  run.py [--mod teljes|ujraterv] [--perc N] [--beallitas fájl] [--nem-nyit]
+  run.py [--mod teljes|ujraterv] [--perc N] [--beallitas fájl] [--nem-nyit] [--minta]
+
+A --minta a csomag minta mappájában lévő kitalált adatkészlettel fut: az adatok mappához (a valódi félévhez) nem nyúl,
+az eredmény az eredmeny/MINTA_<időbélyeg> mappába kerül, a felületen pedig jelzősáv mutatja, hogy minta-adat látszik.
 
 Az ORAREND_NEM_NYIT környezeti változó (bármilyen értékkel) ugyanazt teszi, mint a --nem-nyit: a végén nem nyílik böngésző (automata tesztekhez).
 
@@ -9,7 +12,8 @@ a legfrissebbet keressük a csomag beallitasok mappájában, a csomag gyökeréb
 """
 import argparse, datetime, glob, json, os, subprocess, sys, time, webbrowser
 
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); DATA = os.path.join(ROOT, 'adatok')
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); ADATOK = os.path.join(ROOT, 'adatok'); MINTA = os.path.join(ROOT, 'minta')
+MINTA_SAV = '=' * 78 + '\n  MINTA-ADATOK: kitalált oktatók, tárgyak és termek. Ez NEM a valódi félév órarendje.\n' + '=' * 78
 sys.path.insert(0, HERE)
 
 
@@ -23,8 +27,14 @@ def find_settings():
 def main():
     ap = argparse.ArgumentParser(description='Levelezős órarend – helyi optimalizáló')
     ap.add_argument('--mod', choices=['teljes', 'ujraterv'], default='teljes'); ap.add_argument('--perc', type=float, default=None)
-    ap.add_argument('--beallitas'); ap.add_argument('--nem-nyit', action='store_true')
-    a = ap.parse_args()
+    ap.add_argument('--beallitas'); ap.add_argument('--nem-nyit', action='store_true'); ap.add_argument('--minta', action='store_true')
+    a = ap.parse_args(); DATA = MINTA if a.minta else ADATOK
+    if not os.path.exists(os.path.join(DATA, 'sessions.json')):
+        if a.minta: sys.exit('Nincs meg a minta-adatkészlet (minta\\sessions.json). Indítsd el a frissit.bat fájlt, az visszateszi.')
+        sys.exit('Még nincs betöltött félév (nincs adatok\\sessions.json).\n'
+                 '  Saját félév: töltsd ki a felev_adatok.xlsx munkafüzetet (kiindulásnak másold ide a minta\\felev_adatok_minta.xlsx fájlt ezen a néven),\n'
+                 '               majd indítsd el a betolt.bat fájlt.\n'
+                 '  Kipróbálás kitalált adatokkal: minta_futtat.bat (a saját adataidhoz nem nyúl).')
     try:
         from ortools.sat.python import cp_model  # noqa: F401
         import openpyxl  # noqa: F401
@@ -43,6 +53,8 @@ def main():
         print('Nem találtam mentett beállításfájlt, az alapértékekkel számolok.')
     # Melyik adatkészlethez tartozik a beállításfájl? Egy korábbi helyi futás eredményéből mentett fájl annak a futásnak az alkalmaira hivatkozik.
     src = DATA; made = str(cfg.get('made', '')); kesz = json.load(open(os.path.join(DATA, 'sessions.json'), encoding='utf-8')).get('keszlet')
+    if a.minta or kesz == 'minta': print(MINTA_SAV)
+    if kesz == 'minta' and not a.minta: print('  Figyelem: az adatok mappában a minta-adatkészlet van, nem valódi félév. Saját félév betöltése: betolt.bat.')
     stale = None
     if made.startswith('helyi-'):
         cand = os.path.join(ROOT, 'eredmeny', os.path.basename(made[6:]))
@@ -94,7 +106,7 @@ def main():
         msg = {'INFEASIBLE': 'A feltételek együtt nem teljesíthetők. Oldj fel rögzítést vagy korlátozást.',
                'TIMEOUT': 'Az időkeret alatt nem született megoldás. Adj több időt (például: futtat.bat 30).'}.get(str(e), str(e))
         sys.exit('\nNEM SIKERÜLT: ' + msg)
-    stamp = datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); out = os.path.join(ROOT, 'eredmeny', stamp); os.makedirs(out, exist_ok=True)
+    stamp = ('MINTA_' if a.minta else '') + datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); out = os.path.join(ROOT, 'eredmeny', stamp); os.makedirs(out, exist_ok=True)
     sp = os.path.join(out, 'sol.json'); json.dump(sol, open(sp, 'w', encoding='utf-8'))
     ses = os.path.join(out, 'sessions.json'); json.dump(P, open(ses, 'w', encoding='utf-8'), ensure_ascii=False)
     cp = os.path.join(out, 'beallitasok.json'); json.dump(cfg, open(cp, 'w', encoding='utf-8'), ensure_ascii=False)
@@ -107,10 +119,11 @@ def main():
     if src == DATA and not cfg.get('igenyek') and not Z['hibak']:      # a legfrissebb órarend lesz a következő futás kiindulópontja
         import shutil; shutil.copyfile(os.path.join(out, 'megoldas.json'), os.path.join(DATA, 'megoldas.json'))
     html = os.path.join(out, 'orarend-bongeszo.html')
-    build(ses, os.path.join(out, 'megoldas.json'), os.path.join(DATA, 'bea_occ.json'), os.path.join(DATA, 'template.html'), html, 'helyi-' + stamp, cfg)
+    build(ses, os.path.join(out, 'megoldas.json'), os.path.join(DATA, 'bea_occ.json'), os.path.join(ADATOK, 'template.html'), html, 'helyi-' + stamp, cfg)
     print(f"\nKemény hiba: {len(Z['hibak'])}   évfolyam-nap: {Z['evfolyam_nap']}   oktatói nap: {Z['oktatoi_nap']}   lyukasóra: {Z['lyukasora']}   8 óránál hosszabb nap: {Z['hosszu_nap']}")
     for e in Z['hibak'][:15]: print('  HIBA:', ' | '.join(e))
     if relaxed: print(f"Figyelem: az oktatói péntek/szombat igény puha feltétel volt, {Z['napigeny']} alkalom nem a kért napra került.")
+    if P.get('keszlet') == 'minta': print('\n' + MINTA_SAV)
     print(f'\nEredmény mappa: {out}\n  orarend-bongeszo.html, orarendjavaslat.xlsx, oktatoi_orarendek_javaslat.xlsx')
     if not a.nem_nyit and not os.environ.get('ORAREND_NEM_NYIT'): webbrowser.open('file:///' + html.replace(os.sep, '/').lstrip('/'))
 

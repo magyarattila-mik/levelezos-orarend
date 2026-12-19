@@ -35,7 +35,9 @@ jobs:
       - name: Helyi optimalizáló tesztjei
         run: python -m unittest discover -s tesztek -p "teszt_*.py" -v
       - name: Csomag és minta-órarend összeállítása
-        run: python eszkozok/csomag.py --perc 0.5
+        run: |
+          python eszkozok/csomag.py --perc 0.5
+          python eszkozok/ellenoriz_kibontas.py dist/helyi_optimalizalo.zip
       - name: Böngészős tesztek
         run: |
           npm ci
@@ -68,7 +70,8 @@ jobs:
       - name: Csomag összeállítása (optimalizálás nélkül)
         run: |
           pip install -r requirements.txt
-          python eszkozok/csomag.py --perc 0
+          python eszkozok/csomag.py --perc 0 --teszt-adat
+          python eszkozok/ellenoriz_kibontas.py dist/helyi_optimalizalo.zip
       - name: futtat.bat (első indítás, saját környezet telepítése, teljes optimalizálás)
         shell: cmd
         run: |
@@ -80,6 +83,12 @@ jobs:
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --var || exit /b 1
           call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\ujratervez.bat 0.2 < NUL
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 2 || exit /b 1
+      - name: minta_futtat.bat (kipróbálás kitalált adatokkal, az adatok mappa érintése nélkül)
+        shell: cmd
+        run: |
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --lenyomat || exit /b 1
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\minta_futtat.bat 0.2 < NUL
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --minta || exit /b 1
       - name: betolt.bat (módosított munkafüzet betöltése)
         shell: cmd
         run: |

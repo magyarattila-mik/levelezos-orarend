@@ -29,6 +29,7 @@ Három védelem van:
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
 | `eszkozok/adatvedelem.py` | Ellenőrzi, hogy nincs adatfájl a repóban. |
+| `eszkozok/ellenoriz_kibontas.py` | Ellenőrzi, hogy a kiadási zip meglévő mappára bontva sem ír felül felhasználói adatot. |
 | `kiadasok/` | Kiadásonkénti tesztlista (`SABLON.md` és verziónként egy fájl): mi változott, mit kell valódi adaton kipróbálni. |
 | `tesztek/` | A helyi optimalizáló Python-tesztjei. |
 | `archiv/2026-27-2_elso_lanc/` | Az első félév egyszeri szkriptjei (kézi Excel-órarend és oktatói kitöltések beolvasása, első modell). Már nem ezek futnak. |
@@ -41,7 +42,7 @@ Előfeltétel: Python 3.9+ és Node.js 20+, a böngészős tesztekhez Chrome vag
 pip install -r requirements.txt
 npm ci
 
-python eszkozok/csomag.py --perc 0.5                          # csomag + minta-órarend a dist mappába
+python eszkozok/csomag.py --perc 0.5 --teszt-adat             # csomag + minta-órarend a dist mappába (a kicsomagolt példányban a minta betöltve)
 python -m unittest discover -s tesztek -p "teszt_*.py" -v     # a helyi optimalizáló tesztjei
 npm test                                                      # böngészős tesztek a dist/orarend-bongeszo-minta.html fájlon
 node bongeszo/tesztek/futtat.js igenyek                       # csak egy teszt
@@ -66,6 +67,22 @@ Egy új kemény feltételt öt helyen kell felvenni, különben a felület és a
 - Böngészős optimalizáló: `makeOptimizer` (szimulált hűtés, kiszorítási láncos javítás), Web Workerben fut.
 - A mentett beállításfájl (`orarend-beallitasok.json`) viszi át a súlyokat, korlátozásokat, rögzítéseket és igényeket a helyi optimalizálóba.
 
+## A felhasználó adatainak védelme a csomagban
+
+2026-12-19-én a kiadási zip egy használatban lévő mappára bontva felülírta a valódi félév adatait, mert a minta-adat
+ugyanazon a néven volt a csomagban (`adatok/sessions.json`, `adatok/megoldas.json`, `felev_adatok.xlsx`). Azóta szabály:
+
+- A csomagban **nincs olyan fájl, amely felhasználói adat helyére bontódhat**. A kitalált adatkészlet a `minta/`
+  mappában van (`sessions.json`, `megoldas.json`, `felev_adatok_minta.xlsx`), az `adatok/` mappába csak a
+  `template.html` kerül.
+- Ezt az `eszkozok/csomag.py` `VEDETT` listája kényszeríti ki (hibával megáll), az `eszkozok/ellenoriz_kibontas.py`
+  pedig tényleges kibontással ellenőrzi a tesztekben és a kiadás előtt. Új felhasználói fájlfajta bevezetésekor
+  mindkettőt bővíteni kell.
+- A minta a `minta_futtat.bat` (`run.py --minta`) indítóval próbálható ki: az `adatok` mappához nem nyúl, az
+  eredmény `eredmeny/MINTA_<időbélyeg>` mappába kerül.
+- Ha a felület minta-adatot mutat (`keszlet == "minta"`), a tetején jelzősáv áll, a lap címe `MINTA`-val kezdődik,
+  és a futás elején és végén a parancsablak is kiírja.
+
 ## Automatikus tesztek (GitHub Actions)
 
 A `Tesztek` folyamat minden feltöltésnél lefut:
@@ -73,7 +90,7 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 - **Linux:** adatvédelmi ellenőrzés, a helyi optimalizáló tesztjei, csomagkészítés, böngészős tesztek. A kész csomag
   és a képernyőképek a futás mellékleteként letölthetők.
 - **Windows:** a `futtat.bat`, az `ujratervez.bat`, a `betolt.bat` és a `frissit.bat` tényleges futtatása tiszta gépen
-  (saját Python-környezet telepítésével együtt).
+  (saját Python-környezet telepítésével együtt), valamint a `minta_futtat.bat` és a kibontási védelem ellenőrzése.
 
 ## Hogyan haladunk: fejlesztés, kiadás, kipróbálás
 
