@@ -1135,6 +1135,10 @@ const WIN = Math.random().toString(36).slice(2);
 let bc=null; try{ bc=new BroadcastChannel('lev-orarend-sync'); }catch(e){}
 function syncSend(msg){ msg.from=WIN; try{ if(bc) bc.postMessage(msg); }catch(e){} if(msg.k==='sel'){ try{ localStorage.setItem('lev-orarend-sel', JSON.stringify(msg)); }catch(e){} } }
 function syncRecv(msg){ if(!msg||msg.from===WIN) return;
+  // Induláskor az új ablak elkéri az állapotot a már nyitott ablakoktól: a böngésző a helyi tárolót késleltetve írja ki,
+  // ezért sok gyors mentés (optimalizálás) után egy frissen nyitott ablak még a régi állapotot olvashatja ki belőle.
+  if(msg.k==='hello'&&E.at){ syncSend({k:'state', data:stored()}); return; }
+  if(msg.k==='state'){ if(msg.data&&msg.data.made===D.made&&(msg.data.at||0)>(E.at||0)){ loadEdits(msg.data); render(true); } return; }
   if(msg.k==='edits'&&msg.data&&msg.data.made===D.made&&(msg.data.at||0)!==E.at){ loadEdits(msg.data); render(true); }
   if(msg.k==='sel'&&S.follow!==false){ if(msg.ver&&msg.ver!==S.ver) S.ver=msg.ver; const s=msg.i==null?null:sess()[msg.i]; S.sel=s?s.i:null;
     if(s){ const dim=DIMOF[S.view]; if(dim==='coh'&&!s.h.includes(S.coh)) S.coh=s.h[0]; if(dim==='tea') S.tea=s.o; if(dim==='room'&&s.r) S.room=s.r; if(S.view==='hetvege') S.wk=s.d>>1; }
@@ -1209,7 +1213,7 @@ function start(data){ if(data&&data.view) Object.assign(S,data);
   let seen=false; try{ seen=!!localStorage.getItem('lev-orarend-intro-v1'); }catch(e){} if(!seen){ introStep=0; setTimeout(introRender,0); }
   for (const v in D.versions){ BASE[v]=Object.assign({}, analyze(v).M); delete cache[v]; }
   try{ const loc=JSON.parse(localStorage.getItem('lev-orarend-edits-v1')||'null'); if(loc&&loc.made===D.made) loadEdits(loc); else if((D.cons0&&D.cons0.length)||(D.pins0&&D.pins0.length)){ const po={}; (D.pins0||[]).forEach(i=>po[i]=1); loadEdits({cons:(D.cons0||[]).map(c=>({type:c.type, who:c.who, d:D.dates.indexOf(c.date), t0:c.t0, t1:c.t1, note:c.note})), pins:{opt:po}}); } }catch(e){}
-  S.sure=false; dbInit(); const v=location.hash.slice(1); if(VIEWS.some(x=>x[0]===v)) S.view=v; if(!VIEWS.some(x=>x[0]===S.view)) S.view='attekintes'; S.sel=null; render(); }
+  S.sure=false; dbInit(); const v=location.hash.slice(1); if(VIEWS.some(x=>x[0]===v)) S.view=v; if(!VIEWS.some(x=>x[0]===S.view)) S.view='attekintes'; S.sel=null; render(); syncSend({k:'hello'}); }
 if (window.claude?.hot?.ready){ window.claude.hot.snapshot(()=>S); window.claude.hot.ready(start); } else start(window.claude?.hot?.data??{});
 </script>
 </body>

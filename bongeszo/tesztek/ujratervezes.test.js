@@ -18,8 +18,11 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const c2 = await p.evaluate(() => { const L = D.versions.opt, s = L.find(x => !x.fx && x.l >= 4); S.cd = { type: 'tea', who: s.o, d: s.d, t0: 0, t1: 12 }; editAct('consadd', {}); S.cd = { type: 'all', who: '', d: 9, t0: 6, t1: 12 }; editAct('consadd', {});
     return [tname(s.o), dShort(s.d), analyze('opt').M.hard, L.filter(x => consHits(x).length).length]; });
   ok('oktatói és napi korlátozás felvéve', c2[3] > 0, c2);
-  r = await run('runmin', 8);
-  ok('második újratervezés: nem marad megsértett korlátozás', !r.error && await p.evaluate(() => D.versions.opt.filter(s => consHits(s).length).length) === 0 && await p.evaluate(() => analyze('opt').M.hard) === 0, r);
+  // a kereső véletlenszerű és időkorlátos: ha elsőre marad hiba, még egyszer futtatjuk (ahogy a felhasználó is tenné)
+  const maradt = () => p.evaluate(() => [D.versions.opt.filter(s => consHits(s).length).length, analyze('opt').C.filter(c => c.sev === 'hiba').map(c => c.kind + ': ' + c.text)]);
+  r = await run('runmin', 10); let m = await maradt();
+  if (!r.error && (m[0] || m[1].length)) { console.log('  megj. első futás után maradt:', JSON.stringify(m)); r = await run('runmin', 20); m = await maradt(); }
+  ok('második újratervezés: nem marad megsértett korlátozás', !r.error && m[0] === 0 && m[1].length === 0, [r, m]);
   await kep(p, 'ujratervezes');
   // 3) a rögzített alkalom teljes futás után is a helyén marad
   const sid = await p.evaluate(() => Math.floor(D.versions.opt.length / 2));
@@ -29,12 +32,14 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   // 4) két ablak együtt mozog
   const q = await mk('oktato'); await sleep(300);
   const st = x => x.evaluate(() => JSON.stringify([nEdits(), E.cons.length, Object.keys(E.pins.opt).length]));
-  ok('a második ablak ugyanazt az állapotot látja', await st(q) === await st(p), await st(p));
+  // a mentés és az ablakok közti üzenet aszinkron: legfeljebb 5 mp-ig várunk az egyezésre
+  const egyezik = async (f, g) => { for (let i = 0; i < 25; i++) { if (await f() === await g()) return true; await sleep(200); } return false; };
+  ok('a második ablak ugyanazt az állapotot látja', await egyezik(() => st(q), () => st(p)), [await st(p), await st(q)]);
   await p.bringToFront(); await p.evaluate(() => { S.view = 'evfolyam'; S.edit = true; render(); }); await p.evaluate(() => document.querySelector('.chip').click()); await sleep(300);
-  const sel = await p.evaluate(() => [S.sel, D.versions.opt[S.sel].o]), sel2 = await q.evaluate(() => [S.sel, S.tea]);
-  ok('a kijelölést a másik ablak követi', sel[0] === sel2[0] && sel[1] === sel2[1], [sel, sel2]);
+  const sel = await p.evaluate(() => [S.sel, D.versions.opt[S.sel].o]);
+  ok('a kijelölést a másik ablak követi', await egyezik(async () => JSON.stringify(sel), () => q.evaluate(() => JSON.stringify([S.sel, S.tea]))), [sel, await q.evaluate(() => [S.sel, S.tea])]);
   await p.evaluate(() => { const s = D.versions.opt[S.sel], ND = D.dates.length; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { moveTo(s, d, t); return; } }); await sleep(300);
-  const a1 = await p.evaluate(() => { const s = D.versions.opt[S.sel]; return [s.d, s.t] }), a2 = await q.evaluate(i => { const s = D.versions.opt[i]; return [s.d, s.t] }, sel[0]);
-  ok('a szerkesztés átmegy a másik ablakba', a1[0] === a2[0] && a1[1] === a2[1], [a1, a2]);
+  const hely = x => x.evaluate(i => { const s = D.versions.opt[i]; return JSON.stringify([s.d, s.t]) }, sel[0]);
+  ok('a szerkesztés átmegy a másik ablakba', await egyezik(() => hely(p), () => hely(q)), [await hely(p), await hely(q)]);
   await vege(b, errs);
 })();

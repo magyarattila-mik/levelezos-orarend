@@ -25,7 +25,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   ok('újratervezés az új igényekkel: nincs kemény hiba', !rp.error && rp.hard === 0, [rp, await p.evaluate(() => analyze('opt').C.filter(c => c.sev === 'hiba').map(c => c.kind + ': ' + c.text))]);
   const snapF = x => x.evaluate(() => JSON.stringify(D.versions.opt.map(s => [s.u, s.d, s.t, s.m, s.r, s.l]))); const snap = await snapF(p);
   await p.reload({ waitUntil: 'load' }); ok('újratöltés után ugyanaz az órarend', snap === await snapF(p));
-  const q = await mk('igenyek'); ok('a második ablak ugyanazt látja', snap === await snapF(q));
+  const q = await mk('igenyek'); let q1 = await snapF(q); for (let i = 0; i < 25 && q1 !== snap; i++) { await sleep(200); q1 = await snapF(q); } ok('a második ablak ugyanazt látja', snap === q1);
   const ex = await p.evaluate(() => { let out; window.saveFile = (n, t) => { out = JSON.parse(t) }; editAct('saveopt', {}); const g = out.igenyek; return [g.length, g.filter(x => x.uj).length, out.allapot.length]; });
   ok('a beállításfájl tartalmazza az igényeket és az állapotot', ex[0] === a.n && ex[1] >= 1 && ex[2] === a.n, ex);
   await p.bringToFront(); await p.evaluate(r => editAct('preset', { row: String(r) }), row[0]); await sleep(300);
