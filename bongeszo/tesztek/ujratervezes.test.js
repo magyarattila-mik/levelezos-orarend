@@ -32,8 +32,10 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   await kep(p, 'ujratervezes');
   ok('a valódi kézi módosítás mindkét újratervezés után a helyén van', await p.evaluate(k => { const s = D.versions.opt[k[0]]; return s.d === k[1] && s.t === k[2] && isManual(s) }, kezi));
   // visszavonás: az újratervezés lépései egyben visszavonhatók, a kézi módosítás kézi marad
-  const n1 = await p.evaluate(() => { const n = D.versions.opt.filter(s => isMod(s) && s.a).length; undoLast(); return [n, D.versions.opt.filter(s => isMod(s) && s.a).length, D.versions.opt.filter(isManual).length]; });
-  ok('az újratervezés visszavonása után a kézi módosítás megmarad', n1[1] < n1[0] && n1[2] === 1, n1);
+  // Nem a gép által mozdított alkalmak számát figyeljük: ha az utolsó futás egy korábban már elmozdított alkalmat tett odébb,
+  // a visszavonás után a szám ugyanannyi marad. Azt nézzük, hogy a visszavonás tényleg változtat-e az órarenden.
+  const n1 = await p.evaluate(() => { const jel = () => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.m, s.r])); const a = jel(); undoLast(); return [a !== jel(), D.versions.opt.filter(isManual).length]; });
+  ok('az újratervezés visszavonása után a kézi módosítás megmarad', (n1[0] || !r.moved) && n1[1] === 1, [n1, r.moved]);
   // a mentett állapot őrzi, mi kézi és mi nem: a tárolt szöveget visszatöltve ugyanazt kapjuk (ablakok közti szinkron és újranyitás is ezt az utat járja)
   const vissza = await p.evaluate(k => { const jel = () => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.m, s.r, isMod(s) ? (s.a ? 'gép' : 'kézi') : ''])); const a = jel();
     loadEdits(JSON.parse(localStorage.getItem('lev-orarend-edits-v1'))); const L = D.versions.opt; return [a === jel(), isManual(L[k[0]]), L.filter(isManual).length, L.filter(s => isMod(s) && s.a).length]; }, kezi);
