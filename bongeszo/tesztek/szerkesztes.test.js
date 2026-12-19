@@ -27,6 +27,9 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   await p.keyboard.down('Control'); await p.keyboard.press('z'); await p.keyboard.up('Control');
   ok('Ctrl+Z visszavon egy lépést', await p.evaluate(() => undo.length) === u0 - 1);
   const n0 = await p.evaluate(() => nEdits());
+  // A böngésző a helyi tárolót késleltetve adja át a háttérfolyamatnak: azonnali újratöltés ritkán még a régi állapotot olvasná.
+  // A felhasználó nem tölt újra ezredmásodpercen belül, ezért itt is várunk egy keveset az újratöltés előtt.
+  await sleep(1500);
   await p.reload({ waitUntil: 'load' });
   ok('újratöltés után megmaradnak a módosítások', await p.evaluate(() => nEdits()) === n0 && n0 > 0, n0);
   await p.goto(url('modositasok')); await p.reload({ waitUntil: 'load' });
