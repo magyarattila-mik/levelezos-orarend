@@ -85,6 +85,8 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
     o.hiba = analyze('opt').C.some(k => k.kind === 'Teremütközés' && k.ids.includes(a.i) && k.ids.includes(c.i));
     E.cons.push({ id: 'kt', type: 'room', who: P0[2], d: a.d, t0: 0, t1: 12, note: '' }); o.kor = consHits(a).length === 1 && buildProblem('min').rblk[(D.rooms.length - 1) * D.dates.length + a.d] !== 0; E.cons.pop();
     // a böngészős kereső (itt a fő szálon): a minimális újratervezés után nem maradhat ütközés a rész és az összenyitott terem között
+    // a két alkalmat a teszt kézzel tette a helyére; rögzítés nélkül kell futnia, különben a kereső egyikhez sem nyúlhat
+    S.opt.lock = false;
     const P = buildProblem('min'), O = makeOptimizer(P), err = O.start(); if (err) return Object.assign(o, { err });
     O.run(400, 1); const R = O.result(); let hit = 0;
     for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const x = R[i], y = R[j]; if (x[2] !== 1 || y[2] !== 1 || x[3] < 0 || y[3] < 0 || x[0] !== y[0]) continue;
