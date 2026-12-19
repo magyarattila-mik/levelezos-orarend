@@ -43,6 +43,16 @@ Használat
   A mostani adatkészletből bármikor új mintafüzet írható ki:
        "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" program\felev.py sablon
 
+Frissítés új kiadásra
+  1. Töltsd le a legújabb helyi_optimalizalo-vX.Y.Z.zip fájlt (bejelentkezve):
+       https://github.com/magyarattila-mik/levelezos-orarend/releases/latest
+     Hagyd a Letöltések mappában, nem kell kicsomagolni.
+  2. Indítsd el a frissit.bat fájlt. Lecseréli a programot, az indítófájlokat és a felület sablonját.
+     A félév adatai és órarendje (adatok mappa), a munkafüzet, a beállítások és az eredmények változatlanok maradnak.
+     Az előző programváltozat az elozo_verzio mappába kerül.
+  3. A MI_VALTOZOTT.txt leírja, mi változott, és mit érdemes a valódi adatokon kipróbálni.
+  A mostani változat száma a VERZIO.txt fájlban van.
+
 Tudnivalók
   - A beállításfájl a böngészőben látott órarendet is tartalmazza, a kézi módosításokkal együtt. A teljes
     optimalizálás innen indul, de szabadon átrendezhet: ami nem mozdulhat, azt rögzítsd a böngészőben
@@ -55,6 +65,7 @@ Tudnivalók
 
 A mappa tartalma
   futtat.bat, ujratervez.bat   indítófájlok
+  frissit.bat                  frissítés a legújabb kiadásra (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
   program\                     run.py (vezérlés), felev.py (munkafüzet beolvasása), solve.py (CP-SAT modell), out.py (ellenőrzés, termek, Excel),
                                build_html.py (a böngészős felület összeállítása)

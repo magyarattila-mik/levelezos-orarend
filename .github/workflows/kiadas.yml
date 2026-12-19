@@ -31,10 +31,14 @@ jobs:
           cache: npm
       - name: Adatvédelmi ellenőrzés
         run: python eszkozok/adatvedelem.py
+      - name: Van-e tesztlista ehhez a kiadáshoz
+        run: |
+          test -f "kiadasok/$VERZIO.md" || { echo "Hiányzik a kiadasok/$VERZIO.md (másold a kiadasok/SABLON.md fájlt, és töltsd ki)."; exit 1; }
+          ! grep -n "<<" "kiadasok/$VERZIO.md" || { echo "A tesztlistában kitöltetlen <<...>> rész maradt."; exit 1; }
       - name: Csomag összeállítása a minta-adatkészlettel
         run: |
           pip install -r requirements.txt
-          python eszkozok/csomag.py --perc 2
+          python eszkozok/csomag.py --perc 2 --verzio "$VERZIO"
       - name: Tesztek a kiadandó felületen
         run: |
           npm ci
@@ -46,5 +50,4 @@ jobs:
           cp dist/helyi_optimalizalo.zip "dist/helyi_optimalizalo-$VERZIO.zip"
           cp dist/orarend-bongeszo-minta.html "dist/orarend-bongeszo-minta-$VERZIO.html"
           gh release create "$VERZIO" "dist/helyi_optimalizalo-$VERZIO.zip" "dist/orarend-bongeszo-minta-$VERZIO.html" \
-            --title "Levelezős órarend $VERZIO" --target "$GITHUB_SHA" --generate-notes \
-            --notes "A csomag kitalált minta-adatokat tartalmaz. Frissítéshez a saját mappádban a program mappát, az indítófájlokat és az adatok/template.html fájlt cseréld le; az adatok mappa többi fájlja (a valódi félév) maradjon."
+            --title "Levelezős órarend $VERZIO" --target "$GITHUB_SHA" --notes-file "kiadasok/$VERZIO.md"

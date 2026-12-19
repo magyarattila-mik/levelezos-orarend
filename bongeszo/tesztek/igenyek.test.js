@@ -10,11 +10,11 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   // előbb áthelyezünk egy alkalmat: a helymódosításnak túl kell élnie az igények változását
   const mi = await p.evaluate(() => Math.floor(D.versions.opt.length * 0.6));
   await p.evaluate(i => { const s = D.versions.opt[i], ND = D.dates.length; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { window.__mv = [s.u, d, t]; moveTo(s, d, t); S.sel = null; render(true); return; } }, mi);
-  const row = await p.evaluate(i => { const r = prefRows().find(r => r.v.length >= 2 && new Set(r.v.map(x => x.d)).size === r.v.length && !r.fix.length && r.f.o !== D.versions.opt[i].o); /* más oktató, mint az áthelyezett (rögzítettnek számító) alkalomé */ return [r.f.row, r.f.n, r.v.map(x => x.l), r.v.map(x => x.d)]; }, mi);
+  const row = await p.evaluate(i => { const r = prefRows().find(r => r.v.length >= 2 && new Set(r.v.map(x => x.d)).size === r.v.length && !r.fix.length && r.f.o !== D.versions.opt[i].o); /* más oktató, mint a kézzel áthelyezett (rögzített) alkalomé */ return [r.f.row, r.f.n, r.v.map(x => x.l), r.v.map(x => x.d)]; }, mi);
   await p.click(`button[data-act="pedit"][data-row="${row[0]}"]`); await kep(p, 'igenyek-urlap');
   await p.click('button[data-act="padd"]'); await p.evaluate(() => { document.getElementById('pe-l0').value = 2; document.getElementById('pe-z1').checked = true; });
-  // a tiltott nap egy olyan alkalom napja, amelyhez az űrlapon nem nyúltunk (az átírt hosszú alkalom kézi módosításnak számít, lásd README: ismert korlátok)
-  await p.click(`button[data-act="pbusy"][data-day="${row[3][row[3].length - 1]}"]`);
+  // a tiltott nap éppen az átírt hosszúságú első alkalom napja: az újratervezésnek rögzítés mellett is el kell tudnia vinni onnan
+  await p.click(`button[data-act="pbusy"][data-day="${row[3][0]}"]`);
   await p.click('button[data-act="psave"]');
   const a = await st(); ok('mentés után eggyel több alkalom és egy szerkesztett igénysor', a.n === base.n + 1 && a.prefs === 1, a);
   const now = await p.evaluate(r => D.versions.opt.filter(s => s.row === r).map(s => [s.k, s.l, s.z]), row[0]);

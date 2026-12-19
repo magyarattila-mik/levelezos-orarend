@@ -29,6 +29,7 @@ Három védelem van:
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
 | `eszkozok/adatvedelem.py` | Ellenőrzi, hogy nincs adatfájl a repóban. |
+| `kiadasok/` | Kiadásonkénti tesztlista (`SABLON.md` és verziónként egy fájl): mi változott, mit kell valódi adaton kipróbálni. |
 | `tesztek/` | A helyi optimalizáló Python-tesztjei. |
 | `archiv/2026-27-2_elso_lanc/` | Az első félév egyszeri szkriptjei (kézi Excel-órarend és oktatói kitöltések beolvasása, első modell). Már nem ezek futnak. |
 
@@ -71,29 +72,29 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 
 - **Linux:** adatvédelmi ellenőrzés, a helyi optimalizáló tesztjei, csomagkészítés, böngészős tesztek. A kész csomag
   és a képernyőképek a futás mellékleteként letölthetők.
-- **Windows:** a `futtat.bat`, az `ujratervez.bat` és a `betolt.bat` tényleges futtatása tiszta gépen
+- **Windows:** a `futtat.bat`, az `ujratervez.bat`, a `betolt.bat` és a `frissit.bat` tényleges futtatása tiszta gépen
   (saját Python-környezet telepítésével együtt).
 
-## Kiadás
+## Hogyan haladunk: fejlesztés, kiadás, kipróbálás
 
-```
-git tag v0.1.0
-git push origin v0.1.0
-```
+1. **Változtatás.** Minden változtatás külön ágon, pull requestként érkezik. A `Tesztek` folyamat lefut rajta
+   (Linux és Windows); zöld tesztek nélkül nem olvasztjuk be.
+2. **Tesztlista.** A kiadás előtt elkészül a `kiadasok/<verzió>.md` a `kiadasok/SABLON.md` alapján: mi változott a
+   felhasználó szemével, és mit érdemes a valódi adatokon kipróbálni, lépésenként. Enélkül a `Kiadás` folyamat megáll.
+3. **Kiadás.** Az Actions lapon a `Kiadás` folyamat kézi indítása a verziószámmal (vagy `git tag vX.Y.Z` és
+   `git push origin vX.Y.Z`). A folyamat összeállítja a csomagot a minta-adatkészlettel, lefuttatja a böngészős
+   teszteket, és a kiadáshoz csatolja a `helyi_optimalizalo-<verzió>.zip` és az `orarend-bongeszo-minta-<verzió>.html`
+   fájlt. A kiadás leírása maga a tesztlista, és a csomagban `MI_VALTOZOTT.txt` néven is benne van.
+4. **Frissítés a felhasználó gépén.** A zip letöltése után a `frissit.bat` lecseréli a programot, az indítófájlokat és
+   az `adatok/template.html` fájlt. A valódi félév (`adatok` többi fájlja, `felev_adatok.xlsx`, `beallitasok`,
+   `eredmeny`) érintetlen marad, az előző programváltozat az `elozo_verzio` mappába kerül.
+5. **Kipróbálás valódi adaton.** A tesztelő a `MI_VALTOZOTT.txt` pontjain megy végig. A visszajelzésből hibajegy vagy
+   új pull request lesz. Valódi adatot tartalmazó fájl hibajegybe sem kerülhet.
 
-A `Kiadás` folyamat összeállítja a csomagot, lefuttatja a böngészős teszteket, és a kiadáshoz csatolja a
-`helyi_optimalizalo-<verzió>.zip` és az `orarend-bongeszo-minta-<verzió>.html` fájlt. A folyamat kézzel is
-indítható az Actions lapról.
-
-A kiadott csomag a **minta-adatkészletet** tartalmazza. Frissítéskor a saját (NextCloud) mappádban a `program`
-mappát, az indítófájlokat, az `OLVASSEL.txt` fájlt és az `adatok/template.html` fájlt cseréld le; az `adatok`
-mappa többi fájlja a valódi félév, az maradjon.
+Az automata tesztek kitalált adaton futnak, ezért a valódi adatokon végzett kézi próba nem hagyható ki: a valódi félév
+nagyobb és szorosabb, mint a minta.
 
 ## Ismert korlátok
 
-- Minden, a kiinduló órarendtől eltérő helyű alkalom „kézi módosításnak” számít, az is, amelyet egy korábbi
-  újratervezés mozdított el, vagy amelynek az Igények nézetben a hosszát írtad át. Bekapcsolt „kézi módosítások
-  rögzítése” mellett ezeket a következő újratervezés akkor sem mozdítja el, ha közben tiltott napra vagy eseti
-  korlátozás alá kerültek; ilyenkor a hiba megmarad, és a rögzítést ki kell kapcsolni.
 - Az eredménymappák neve perc pontosságú: két, ugyanabban a percben befejezett futás ugyanabba a mappába ír.
 - A CP-SAT megoldó nem bizonyít optimumot; hosszabb időkeret általában jobb eredményt ad.

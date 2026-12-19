@@ -86,6 +86,12 @@ jobs:
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --var --modosit || exit /b 1
           echo i| call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\betolt.bat 0.2
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 3 --archiv || exit /b 1
+      - name: frissit.bat (programfájlok cseréje kiadási csomagból, az adatok érintetlenek)
+        shell: cmd
+        run: |
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_frissites.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --elotte || exit /b 1
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\frissit.bat %GITHUB_WORKSPACE%\dist\helyi_optimalizalo.zip < NUL
+          python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_frissites.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --utana %GITHUB_WORKSPACE%\dist\helyi_optimalizalo.zip || exit /b 1
       - name: Eredmények mentése
         if: always()
         uses: actions/upload-artifact@v4
