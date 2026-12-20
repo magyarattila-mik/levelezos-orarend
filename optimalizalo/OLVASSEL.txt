@@ -67,6 +67,10 @@ Közzététel egy lépésben
      minta\felev_adatok_minta.xlsx fájlt felev_adatok.xlsx néven (kitalált adatokkal kitöltött példa), és írd át. Lapjai:
        Naptár      tanítási napok, hétvégénként egy péntek és egy szombat
        Évfolyamok  évfolyam, becsült létszám, telephely (Veszprém, Zalaegerszeg, Nagykanizsa), napszabály
+                   szakfelelős (monogram) és szaktájékoztató: az induló évfolyamnál „igen” (vagy „online”, „személyes”);
+                   a program ebből maga vesz fel 1 tanórás szaktájékoztatót az első hétvégére, a szakfelelőssel
+                   (tavasszal csak az induló mesterszakoknál, ősszel minden induló évfolyamnál)
+                   ha kész órarend mellett csak ez a jelölés változik, a betolt.bat a meglévő órarendbe illeszti be
        Termek      terem, férőhely, típus (előadó, gépterem, speciális), telephely
                    összenyitható terem külön sorban, + jellel (A227+A228), az együttes férőhellyel
        Oktatók     monogram, név, tiltott napok

@@ -63,7 +63,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
 
   // 5. új, törölt alkalom és oktatócsere felismerése
   const dx = await p.evaluate(() => {
-    const cur = vCur(), base = vCur(), one = base.pop(), X1 = vDiff(base, cur), X2 = vDiff(cur, base);
+    const cur = vCur(), base = vCur(), one = base.shift(), X1 = vDiff(base, cur), X2 = vDiff(cur, base);
     const c2 = vCur().map(r => r.c === cur[0].c && r.o === cur[0].o ? Object.assign(r, { o: 'ZZ', on: 'Dr. Másik Oktató' }) : r), X3 = vDiff(cur, c2), k = cur.filter(r => r.c === cur[0].c && r.o === cur[0].o).length;
     const A = vAffected(X3), t = A.tea.map(e => vMsgTea(e[0], e[2], e[1])).join('\n');
     return { x1: X1.map(x => x.kind), x2: X2.map(x => x.kind), x3: X3.map(x => x.what.join()), k, tea: A.tea.length, t, del: vMsgCoh(one.h[0], X2), uj: vNeptun(X1)[0] };

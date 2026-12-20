@@ -33,6 +33,7 @@ if not exist "felev_adatok.xlsx" (
   exit /b 1
 )
 "%VENV%\Scripts\python.exe" program\felev.py betolt felev_adatok.xlsx
+if %errorlevel%==4 goto csaktaj
 if errorlevel 1 (
   echo.
   pause
@@ -42,6 +43,15 @@ echo.
 echo Az új adatkészlet betöltve, indul az első órarend elkészítése.
 echo.
 "%VENV%\Scripts\python.exe" program\run.py --mod teljes %PERC%
+echo.
+pause
+exit /b 0
+
+:csaktaj
+echo.
+echo Csak a szaktájékoztatók változtak: a kész órarend megmarad, a program csak ezeket illeszti be.
+echo.
+"%VENV%\Scripts\python.exe" program\run.py --mod ujraterv %PERC%
 echo.
 pause
 exit /b 0

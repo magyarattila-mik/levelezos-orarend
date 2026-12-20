@@ -10,7 +10,7 @@ def build(sessions, megoldas, bea_occ, template, out, made, cfg=None):
     DATES, SLOTS = P['dates'], P['slots']
     def conv(s):
         return dict(c=s['code'], n=s['name'], s=s['short'], o=s['mono'], h=s['cohs'], y=s['typ'], d=s['d'], t=s['t'], l=s['len'], m=s['m'], r=s['room'],
-                    z=1 if s['zh'] else 0, sz=s['size'], b=s['busy'], p=s['daypref'], need=s['need'], fx=s['fix'], row=s['row'], k=s['k'], rm=s['mode'], ws=s['ws'])
+                    z=1 if s['zh'] else 0, sz=s['size'], b=s['busy'], p=s['daypref'], need=s['need'], fx=s['fix'], row=s['row'], k=s['k'], rm=s['mode'], ws=s['ws'], tj=1 if s.get('taj') else 0)
     opt = [conv(s) for s in S]
     meta = {}
     for s in S: meta.setdefault((s['code'], s['mono']), s); meta.setdefault((s['code'], None), s)

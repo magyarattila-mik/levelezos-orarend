@@ -17,11 +17,13 @@ A szabályok (az űrlapban és itt is): legfeljebb 3 elfoglalt nap; az alkalmak 
 1–12 tanóra; forma: mindegy / online / személyes, a csak személyeshez indoklás; a ZH-s alkalom mindig személyes; „kötelező: szombat”
 napszabályú évfolyam kötelező tárgya szombat, „csak péntek” évfolyam tárgya péntek; rögzített nap nem lehet elfoglalt nap,
 illeszkedik a napigényhez, és az alkalmak sorrendjét követi; terem csak a tárgy telephelyéről választható.
+Szaktájékoztató (az Évfolyamok lapon megjelölt évfolyamok szakfelelősének): a formáját adhatja meg (bármelyik / online / személyes);
+az első hétvége két napja közül legalább az egyik nem lehet elfoglalt nap.
 """
 import argparse, datetime, glob, json, os, re, shutil, sys
 from openpyxl import load_workbook
 import felev
-from felev import HEAD, SITE0, DAYRULES, TYPN, _txt, _date, _site
+from felev import HEAD, SITE0, DAYRULES, TAJ, TYPN, _txt, _date, _site
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 FORMAT = 'levelezos-igeny-1'; MAXBUSY = 3; MINWHY = 10; MAXTXT = 500
@@ -41,7 +43,8 @@ def olvas(path):
     coh = {}
     for i, r in rows('Évfolyamok'):
         c = _txt(r[0]); ru = _txt(r[3]).lower()
-        coh[c] = dict(site=_site(r[2]) or SITE0, rule=ru if ru in DAYRULES else '')
+        tj = _txt(r[5]).lower()
+        coh[c] = dict(site=_site(r[2]) or SITE0, rule=ru if ru in DAYRULES else '', lead=_txt(r[4]), taj=tj if tj in TAJ else '', xrow=i)
     if coh and not any(v['rule'] for v in coh.values()):      # régi munkafüzet, még nincs Napszabály oszlopa
         msc = [c for c in coh if re.search(r'\bMSc\b', c)]
         for c in msc: coh[c]['rule'] = DAYRULES[1]
@@ -81,7 +84,12 @@ def olvas(path):
                             lock=lock, lockWhy={'szombat': 'Mesterképzés kötelező tárgya: szombat.', 'péntek': 'Tanárképzés: csak péntek.', '': ''}[lock],
                             co=v[COL['Együtt oktatás']], note=v[COL['Megjegyzés']], why=v[COL['Indoklás (csak személyes)']]))
     if not courses and not err: err.append('A Tárgyak lap üres.')
-    return dict(dates=dates, coh=coh, rooms=rooms, tea=tea, courses=courses), err, info
+    taj = []                      # szaktájékoztatók: a megjelölt évfolyamok, a szakfelelősükkel
+    for c, v in coh.items():
+        if not v['taj']: continue
+        if v['lead'] not in tea: err.append(f"Évfolyamok {v['xrow']}. sor ({c}): a szaktájékoztatóhoz az Oktatók lapon szereplő szakfelelős monogramja kell (most: „{v['lead']}”)."); continue
+        taj.append(dict(coh=c, mono=v['lead'], form=v['taj'], xrow=v['xrow']))
+    return dict(dates=dates, coh=coh, rooms=rooms, tea=tea, courses=courses, taj=taj), err, info
 
 
 def felev_nev(dates):
@@ -92,9 +100,10 @@ def felev_nev(dates):
 def urlap_adat(A, csak=None, **meta):
     """Az űrlapba ágyazott adat. csak: egyetlen oktató monogramja (személyre szóló űrlap)."""
     pub = ('key', 'code', 'name', 'cohs', 'site', 'total', 'blocks', 'fix', 'form', 'day', 'room', 'lock', 'lockWhy', 'co', 'note', 'why')
-    people = [dict(m=m, n=t['name'], busy=t['busy'], courses=[{k: c[k] for k in pub} for c in A['courses'] if c['mono'] == m])
+    people = [dict(m=m, n=t['name'], busy=t['busy'], courses=[{k: c[k] for k in pub} for c in A['courses'] if c['mono'] == m],
+                   taj=[dict(coh=x['coh'], form=x['form']) for x in A.get('taj', []) if x['mono'] == m])
               for m, t in sorted(A['tea'].items(), key=lambda kv: re.sub(r'^Dr\. ', '', kv[1]['name'])) if (csak is None or m == csak)]
-    people = [p for p in people if p['courses']]
+    people = [p for p in people if p['courses'] or p['taj']]
     return dict(dates=A['dates'], rooms=[dict(r, t=r['t'] or 'terem') for r in A['rooms']], teachers=[dict(m=m, n=t['name']) for m, t in sorted(A['tea'].items(), key=lambda kv: kv[1]['name'])],
                 people=people, **meta)
 
@@ -117,7 +126,7 @@ def urlap(path, out, oktatonkent=False, hatarido='', kapcsolat='', felev_cimke='
     D = ir('igenyurlap.html'); n = len(D['people'])
     if oktatonkent:
         for p in D['people']: ir(os.path.join('oktatonkent', f"igenyurlap_{re.sub(r'[^0-9A-Za-zÀ-ž_-]', '_', p['m'])}.html"), p['m'])
-    log(f"\nElkészült: {os.path.join(out, 'igenyurlap.html')}  ({n} oktató, {sum(len(p['courses']) for p in D['people'])} tárgysor, félév: {meta['felev']})" +
+    log(f"\nElkészült: {os.path.join(out, 'igenyurlap.html')}  ({n} oktató, {sum(len(p['courses']) for p in D['people'])} tárgysor, {sum(len(p['taj']) for p in D['people'])} szaktájékoztató, félév: {meta['felev']})" +
         (f"\nOktatónként külön: {os.path.join(out, 'oktatonkent')}  ({n} fájl)" if oktatonkent else '') +
         '\nEzt a fájlt küldd ki az oktatóknak. A visszakapott igeny_*.json fájlokat tedd az igenyek\\valaszok mappába, majd indítsd el az igeny_begyujt.bat fájlt.')
     return 0
@@ -134,6 +143,12 @@ def ellenoriz(V, A):
     sajat = {c['key']: c for c in A['courses'] if c['mono'] == mono}; kapott = {}
     for c in V.get('courses') if isinstance(V.get('courses'), list) else []:
         if isinstance(c, dict): kapott[c.get('key')] = c
+    tj = [x for x in A.get('taj', []) if x['mono'] == mono]
+    if tj:                        # szakfelelős: a szaktájékoztató az első hétvégén van, a formája választható
+        if len(dates) >= 2 and all(d in busy for d in dates[:2]): e.append('szaktájékoztatót tart az első hétvégén, de annak mindkét napja elfoglalt nap')
+        kt = {x.get('coh'): x.get('form') for x in (V.get('taj') if isinstance(V.get('taj'), list) else []) if isinstance(x, dict)}
+        for x in tj:
+            if x['coh'] in kt and kt[x['coh']] not in TAJ: e.append(f"szaktájékoztató ({x['coh']}): hibás forma")
     for k in kapott:
         if k not in sajat: e.append(f'a válaszban szereplő tárgy már nincs az oktatónál a munkafüzetben: {kapott[k].get("name") or k}')
     for k, c in sajat.items():
@@ -186,7 +201,7 @@ def begyujt(mappa, path, proba=False, log=print):
         e = ellenoriz(V, A)
         if e: rossz[m] = (f, e)
         else: jo[m] = V
-    kell = sorted({c['mono'] for c in A['courses']}, key=lambda m: A['tea'][m]['name']); nev = lambda m: f"{A['tea'][m]['name']} [{m}]" if m in A['tea'] else str(m)
+    kell = sorted({c['mono'] for c in A['courses']} | {x['mono'] for x in A['taj']}, key=lambda m: A['tea'][m]['name']); nev = lambda m: f"{A['tea'][m]['name']} [{m}]" if m in A['tea'] else str(m)
     R = [f"Oktatói igények begyűjtése – {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}", f'Munkafüzet: {path}', f'Válaszok mappája: {mappa}', '',
          f'Érvényes válasz: {len(jo)} / {len(kell)} oktató' + (' (PRÓBA: a munkafüzet nem változott)' if proba else '')]
     R += ['', 'HIBÁS VÁLASZ (nem került be, az oktatónak újra kell küldenie):'] + [f'  {nev(m)} – {os.path.basename(f)}\n' + '\n'.join('      ' + x for x in e) for m, (f, e) in rossz.items()] if rossz else []
@@ -201,8 +216,17 @@ def begyujt(mappa, path, proba=False, log=print):
     wb = load_workbook(path); ws = wb['Tárgyak']; wo = wb['Oktatók']
     for j, (h, szel) in enumerate(HEAD['Tárgyak'], start=1):           # régi munkafüzet: az új oszlopok fejlécét pótoljuk (a súgószöveg kerülhetett a helyükre)
         if ws.cell(1, j).value != h: ws.cell(1, j, h)
+    we = wb['Évfolyamok']
+    if A['taj']:
+        for j, (h, szel) in enumerate(HEAD['Évfolyamok'], start=1):
+            if we.cell(1, j).value != h: we.cell(1, j, h)
     for m, V in jo.items():
         wo.cell(A['tea'][m]['xrow'], 3, ', '.join(sorted(V['busy'])))
+        kt = {x.get('coh'): x.get('form') for x in (V.get('taj') or []) if isinstance(x, dict)}
+        for x in A['taj']:
+            if x['mono'] == m and kt.get(x['coh']) in TAJ:
+                we.cell(x['xrow'], 6, kt[x['coh']])
+                if kt[x['coh']] != x['form']: valt.append(f"  Szaktájékoztató ({x['coh']}, {nev(m)}): forma – {'bármelyik' if kt[x['coh']] == 'igen' else kt[x['coh']]}")
         for v in V['courses']:
             c = by[v['key']]; r = c['xrow']; b = v['blocks']
             uj = '+'.join(f"{x['len']}{'ZH' if x.get('zh') else ''}" for x in b)
