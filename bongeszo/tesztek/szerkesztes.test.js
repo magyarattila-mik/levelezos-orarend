@@ -4,7 +4,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const b = await launch();
   const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()) });
-  await p.goto(url('evfolyam'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1') }); await p.reload({ waitUntil: 'load' });
+  await p.goto(url('evfolyam'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem(EKEY) }); await p.reload({ waitUntil: 'load' });
   await p.click('#editbtn');
   ok('szerkesztősáv látszik', (await p.$eval('#editbar', e => e.innerText)).trim().length > 0);
   // valódi egérhúzás: az első alkalom egy másik nap oszlopába
@@ -31,17 +31,17 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   // állapotát adja vissza (másodpercekkel később is, mérve: kb. minden hatodik futásban), ezért itt két dolgot vizsgálunk:
   // (1) a módosítás a mentés pillanatában benne van a tárolóban, (2) a tárolt szövegből induló lap ugyanazt az állapotot adja.
   // Ha az újratöltött lap a régi tárolót kapta, a (2) lépéshez a mentett szöveget töltjük vissza, ugyanazon az úton (loadEdits), ahogy induláskor történik.
-  const mentett = await p.evaluate(() => localStorage.getItem('lev-orarend-edits-v1'));
+  const mentett = await p.evaluate(() => localStorage.getItem(EKEY));
   ok('a módosítás azonnal a böngésző tárolójába kerül', !!mentett && Object.keys(JSON.parse(mentett).opt).length === n0 && n0 > 0, n0);
-  const ujra = async () => { await p.reload({ waitUntil: 'load' }); return p.evaluate(m => { if (localStorage.getItem('lev-orarend-edits-v1') === m) return 'tárolóból';
-    localStorage.setItem('lev-orarend-edits-v1', m); loadEdits(JSON.parse(m)); render(true); return 'régi tárolót adott a böngésző, a mentett szövegből visszatöltve'; }, mentett); };
+  const ujra = async () => { await p.reload({ waitUntil: 'load' }); return p.evaluate(m => { if (localStorage.getItem(EKEY) === m) return 'tárolóból';
+    localStorage.setItem(EKEY, m); loadEdits(JSON.parse(m)); render(true); return 'régi tárolót adott a böngésző, a mentett szövegből visszatöltve'; }, mentett); };
   let honnan = await ujra();
   ok('újratöltés után megmaradnak a módosítások', await p.evaluate(() => nEdits()) === n0, honnan);
   await p.goto(url('modositasok')); honnan = await ujra();
   ok('Módosítások nézet megjelenik', (await p.$eval('#main', e => e.innerText)).length > 50);
   ok('export olvasható listával', await p.evaluate(() => { const o = exportEdits().olvashato; return Array.isArray(o) && o.length > 0 }));
   const base = await p.evaluate(() => BASE.opt.cohDays);
-  await p.evaluate(() => editAct('revertall', { sure: '' }));
+  await p.evaluate(() => resetAll());
   ok('minden visszaállítása', await p.evaluate(() => nEdits()) === 0 && await p.evaluate(() => analyze('opt').M.cohDays) === base);
   await p.evaluate(() => { S.ver = 'bea'; S.view = 'oktato'; render() });
   ok('az eredeti változat nem szerkeszthető', await p.$$eval('.chip[data-drag]', x => x.length) === 0);

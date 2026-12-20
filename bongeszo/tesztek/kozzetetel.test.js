@@ -5,7 +5,7 @@ const { spawnSync } = require('child_process'), fs = require('fs'), os = require
   const b = await launch();
   const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()) });
-  await p.goto(url('evfolyam'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1') }); await p.reload({ waitUntil: 'load' });
+  await p.goto(url('evfolyam'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem(EKEY) }); await p.reload({ waitUntil: 'load' });
   await p.click('#editbtn');
   ok('a szerkesztősávon van Közzétételi csomag gomb', await p.$('#editbar [data-act=savepub]') !== null);
   // kézi módosítás: egy alkalom egy szabad helyre kerül; a mentésnek ezt kell tartalmaznia.

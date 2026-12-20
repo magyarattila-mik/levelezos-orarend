@@ -8,8 +8,11 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const st = () => p.evaluate(() => ({ n: D.versions.opt.length, hrs: D.versions.opt.reduce((a, s) => a + s.l, 0), hard: analyze('opt').M.hard, edits: nEdits(), prefs: Object.keys(E.prefs).length }));
   const base = await st(); ok('kiindulás hibátlan', base.hard === 0 && base.prefs === 0, base);
   // előbb áthelyezünk egy alkalmat: a helymódosításnak túl kell élnie az igények változását
-  const mi = await p.evaluate(() => Math.floor(D.versions.opt.length * 0.6));
-  await p.evaluate(i => { const s = D.versions.opt[i], ND = D.dates.length; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { window.__mv = [s.u, d, t]; moveTo(s, d, t); S.sel = null; render(true); return; } }, mi);
+  // Az órarend futásonként más (a megoldó nem determinisztikus), ezért nem egy rögzített sorszámú alkalmat mozdítunk, hanem a lista 60%-ától az elsőt, amelynek van szabad helye.
+  const mi = await p.evaluate(() => { const L = D.versions.opt, ND = D.dates.length, i0 = Math.floor(L.length * 0.6);
+    for (let k = 0; k < L.length; k++) { const s = L[(i0 + k) % L.length]; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { window.__mv = [s.u, d, t]; moveTo(s, d, t); S.sel = null; render(true); return s.i; } }
+    return -1; });
+  ok('van áthelyezhető alkalom', mi >= 0, mi);
   const row = await p.evaluate(i => { const r = prefRows().find(r => r.v.length >= 2 && new Set(r.v.map(x => x.d)).size === r.v.length && !r.fix.length && r.f.o !== D.versions.opt[i].o); /* más oktató, mint a kézzel áthelyezett (rögzített) alkalomé */ return [r.f.row, r.f.n, r.v.map(x => x.l), r.v.map(x => x.d)]; }, mi);
   await p.click(`button[data-act="pedit"][data-row="${row[0]}"]`); await kep(p, 'igenyek-urlap');
   await p.click('button[data-act="padd"]'); await p.evaluate(() => { document.getElementById('pe-l0').value = 2; document.getElementById('pe-z1').checked = true; });
