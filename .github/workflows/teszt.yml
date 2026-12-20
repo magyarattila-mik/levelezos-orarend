@@ -122,3 +122,56 @@ jobs:
           name: windows-eredmeny
           path: dist/helyi_optimalizalo/eredmeny/
           if-no-files-found: warn
+
+  telepito:
+    name: Telepítő üres gépre (Windows, saját Python)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      ORAREND_NEM_NYIT: '1'
+      PYTHONUTF8: '1'
+      UJGEP: ${{ github.workspace }}\uj gep
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Kiadási csomag összeállítása
+        run: |
+          pip install -r requirements.txt
+          python eszkozok/csomag.py --perc 0
+      - name: telepit.bat (a gép Pythonja nélkül, szóközös mappába)
+        shell: cmd
+        env:
+          ORAREND_TELEPITO_ZIP: ${{ github.workspace }}\dist\helyi_optimalizalo.zip
+          ORAREND_TELEPITO_SAJAT_PYTHON: '1'
+        run: |
+          copy "%GITHUB_WORKSPACE%\optimalizalo\telepit.bat" "%RUNNER_TEMP%\telepit.bat" || exit /b 1
+          call "%RUNNER_TEMP%\telepit.bat" "%UJGEP%" < NUL || exit /b 1
+          if not exist "%UJGEP%\helyi_optimalizalo\program\run.py" exit /b 1
+          if exist "%UJGEP%\helyi_optimalizalo\adatok\sessions.json" exit /b 1
+          "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" -c "import sys, ortools, openpyxl, reportlab; print(sys.version); print(sys.base_prefix); assert 'levelezos_orarend' in sys.base_prefix, 'nem a saját Python'" || exit /b 1
+      - name: A telepített program fut (minta_futtat.bat, majd frissit.bat a saját Pythonnal)
+        shell: cmd
+        run: |
+          call "%UJGEP%\helyi_optimalizalo\minta_futtat.bat" 0.2 < NUL || exit /b 1
+          dir /b "%UJGEP%\helyi_optimalizalo\eredmeny\MINTA_*" || exit /b 1
+          call "%UJGEP%\helyi_optimalizalo\frissit.bat" "%GITHUB_WORKSPACE%\dist\helyi_optimalizalo.zip" < NUL || exit /b 1
+          dir /b "%UJGEP%\helyi_optimalizalo\elozo_verzio" || exit /b 1
+      - name: Újra futtatva nem ír felül semmit (ugyanoda, és a program mappájából)
+        shell: cmd
+        env:
+          ORAREND_TELEPITO_ZIP: ${{ github.workspace }}\dist\helyi_optimalizalo.zip
+        run: |
+          echo sajat adat> "%UJGEP%\helyi_optimalizalo\adatok\sessions.json"
+          echo regi> "%UJGEP%\helyi_optimalizalo\VERZIO.txt"
+          call "%RUNNER_TEMP%\telepit.bat" "%UJGEP%" < NUL || exit /b 1
+          call "%UJGEP%\helyi_optimalizalo\telepit.bat" < NUL || exit /b 1
+          findstr /c:"sajat adat" "%UJGEP%\helyi_optimalizalo\adatok\sessions.json" || exit /b 1
+          findstr /c:"regi" "%UJGEP%\helyi_optimalizalo\VERZIO.txt" || exit /b 1
+      - name: Valódi letöltés a kiadási oldalról (csak kézi indításkor)
+        if: github.event_name == 'workflow_dispatch'
+        shell: cmd
+        run: |
+          call "%RUNNER_TEMP%\telepit.bat" "%RUNNER_TEMP%\valodi" < NUL || exit /b 1
+          type "%RUNNER_TEMP%\valodi\helyi_optimalizalo\VERZIO.txt" || exit /b 1

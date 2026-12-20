@@ -50,5 +50,7 @@ jobs:
         run: |
           cp dist/helyi_optimalizalo.zip "dist/helyi_optimalizalo-$VERZIO.zip"
           cp dist/orarend-bongeszo-minta.html "dist/orarend-bongeszo-minta-$VERZIO.html"
+          # a telepítő és a frissítő állandó címről tölt le: .../releases/latest/download/helyi_optimalizalo.zip és telepit.bat
           gh release create "$VERZIO" "dist/helyi_optimalizalo-$VERZIO.zip" "dist/orarend-bongeszo-minta-$VERZIO.html" \
+            "dist/helyi_optimalizalo.zip" "dist/helyi_optimalizalo/telepit.bat" \
             --title "Levelezős órarend $VERZIO" --target "$GITHUB_SHA" --notes-file "kiadasok/$VERZIO.md"

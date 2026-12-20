@@ -6,9 +6,23 @@ Mire való?
   A böngészős felület beépített keresője gyors rendrakásra való; ez a program az alaposabb megoldó.
 
 Mi kell hozzá?
-  Windows és Python 3.9 vagy újabb (https://www.python.org/downloads/, a telepítőben: "Add python.exe to PATH").
-  Az első indítás internetet igényel: a program letölti az OR-Tools, az openpyxl és a reportlab csomagot.
-  A csomagok a %LOCALAPPDATA%\levelezos_orarend\venv mappába kerülnek, nem ebbe a (szinkronizált) mappába.
+  Windows 10 vagy újabb, és az első alkalommal internet. Új gépre a telepit.bat mindent feltesz (lásd lent).
+  Ha a gépen már van Python 3.9 vagy újabb, a program azt használja; ha nincs, a telepítő saját példányt tölt le.
+  A csomagok (OR-Tools, openpyxl, reportlab) a %LOCALAPPDATA%\levelezos_orarend mappába kerülnek, nem ebbe a
+  (szinkronizált) mappába.
+
+Telepítés új gépre
+  1. Töltsd le a telepit.bat fájlt:
+       https://github.com/magyarattila-mik/levelezos-orarend/releases/latest/download/telepit.bat
+  2. Kattints rá duplán. Ha a Windows figyelmeztet ("A Windows megvédte a számítógépet"), válaszd a
+     "További információ", majd a "Futtatás mindenképpen" gombot.
+  3. A telepítő megkérdezi, hová kerüljön a program (Enter: Dokumentumok\levelezos_orarend\helyi_optimalizalo),
+     letölti a legújabb kiadást, és ha a gépen nincs Python, saját példányt tölt le hozzá.
+     Rendszergazdai jog nem kell; minden a felhasználó saját mappáiba kerül. Az egész 3-5 perc.
+  4. A végén megnyílik a program mappája, és az asztalra "Levelezos orarend" parancsikon kerül.
+  Meglévő telepítést és adatot a telepítő nem ír felül. Ha valami elakad (például megszakad az internet),
+  újraindítható. A program mappájában lévő telepit.bat a futtatáshoz szükséges részeket teszi rendbe.
+  Eltávolítás: a program mappájának és a %LOCALAPPDATA%\levelezos_orarend mappának a törlése.
 
 Használat
   1. Az órarend-böngésző Beállítások nézetében állítsd be a súlyokat, vedd fel az eseti korlátozásokat,
@@ -126,6 +140,7 @@ Tudnivalók
 
 A mappa tartalma
   futtat.bat, ujratervez.bat   indítófájlok
+  telepit.bat                  telepítés új gépre, illetve a futtatáshoz szükséges részek rendbetétele
   frissit.bat                  frissítés a legújabb kiadásra egy dupla kattintással (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
   igeny_urlap.bat, igeny_begyujt.bat  oktatói igénybekérő űrlap készítése és a válaszok betöltése a munkafüzetbe

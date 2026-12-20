@@ -96,6 +96,8 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 
 - **Linux:** adatvédelmi ellenőrzés, a helyi optimalizáló tesztjei, csomagkészítés, böngészős tesztek. A kész csomag
   és a képernyőképek a futás mellékleteként letölthetők.
+- **Windows, telepítő:** a `telepit.bat` tényleges futtatása a gép Pythonja nélkül (saját Python letöltése), szóközös
+  mappába; a telepített program futtatása; újrafuttatva nem ír felül semmit.
 - **Windows:** a `futtat.bat`, az `ujratervez.bat`, a `betolt.bat` és a `frissit.bat` tényleges futtatása tiszta gépen
   (saját Python-környezet telepítésével együtt), valamint a `minta_futtat.bat` és a kibontási védelem ellenőrzése.
 
