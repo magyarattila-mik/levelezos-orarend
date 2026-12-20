@@ -304,31 +304,48 @@ def betolt(path, igen=False):
         targyak = lambda Q: [key(s) for s in Q['sessions'] if not s.get('taj')]
         if keret(old) == keret(P) and [key(s) for s in old['sessions']] == [key(s) for s in P['sessions']]:
             print('\nAz adatkészlet megegyezik a mostanival, nincs teendő.'); return 2
-        # Ha csak a szaktájékoztatók változtak (új jelölés, más szakfelelős, törlés), a kész órarend megmarad:
-        # a tárgyak alkalmai a helyükön maradnak, az új szaktájékoztatót a következő (minimális változtatású) futás illeszti be.
-        mp = os.path.join(DATA, 'megoldas.json'); M = None
-        if keret(old) == keret(P) and targyak(old) == targyak(P) and os.path.exists(mp):
+        # A kész órarend megtartása: ami a munkafüzetben nem változott (ugyanaz a tárgy, oktató, alkalom és hossz), a helyén marad,
+        # a következő (minimális változtatású) futás csak az új vagy megváltozott alkalmaknak keres helyet, és azt mozdítja el,
+        # ami az új feltételek (tiltott nap, terem, létszám) miatt nem maradhat. Ha csak a szaktájékoztatók változtak, ugyanez történik.
+        mp = os.path.join(DATA, 'megoldas.json'); M = None; uj = []
+        csak_szaktaj = keret(old) == keret(P) and targyak(old) == targyak(P)
+        if os.path.exists(mp):
             M = json.load(open(mp, encoding='utf-8'))
             if len(M) != len(old['sessions']): M = None
+        if M is not None:
+            azon = lambda s: ('taj', s['cohs'][0], s['mono']) if s.get('taj') else ('targy', s['code'], s['mono'], s['k'], s['len'])
+            regi = {}; termek = {r[0] for r in P['rooms']}; odates = old.get('dates') or []
+            for o, m in zip(old['sessions'], M): regi.setdefault(azon(o), []).append(m)
+            for s in P['sessions']:
+                lst = regi.get(azon(s))
+                if not lst: continue
+                m = lst.pop(0)
+                if not (0 <= m['d'] < len(odates)) or odates[m['d']] not in P['dates']: continue      # a napja kikerült a naptárból
+                if s['mode'] is not None and m['m'] != s['mode']: continue                           # más formát kér, mint amiben eddig volt
+                uj.append(dict(s, d=P['dates'].index(odates[m['d']]), t=m['t'], m=m['m'], room=m.get('room', '') if m.get('room', '') in termek else ''))
+            # ha az alkalmak kevesebb mint fele vihető át, az már új félév: tiszta lappal jobb órarend készül
+            if not csak_szaktaj and len(uj) * 2 < len(P['sessions']): M = None
+        megtart = M is not None; marad = len(uj) if megtart else 0
         if not igen:
             print(f"\nA munkafüzet eltér a mostani adatkészlettől ({len(old['sessions'])} alkalom helyett {len(P['sessions'])}).")
-            if M is not None: print('Csak a szaktájékoztatók változtak: a mostani órarend megmarad, a program csak ezeket illeszti be (a korábbi állapot az adatok\\archiv mappába kerül).')
+            if megtart and csak_szaktaj: print('Csak a szaktájékoztatók változtak: a mostani órarend megmarad, a program csak ezeket illeszti be (a korábbi állapot az adatok\\archiv mappába kerül).')
+            elif megtart: print(f"A kész órarend megmarad: {marad} alkalom a helyén marad, {len(P['sessions']) - marad} új vagy megváltozott alkalom kap helyet.\n"
+                                'Elmozdul az is, ami az új feltételek miatt nem maradhat a helyén (a korábbi állapot az adatok\\archiv mappába kerül).\n'
+                                'A böngészőben azóta kézzel áthelyezett alkalmak csak akkor jönnek át, ha utána volt alapos újratervezés vagy teljes optimalizálás.')
             else: print('Betöltéskor a mostani adatkészlet és a hozzá tartozó órarend az adatok\\archiv mappába kerül, és új órarend készül.')
             if input('Folytatod? (i/n) ').strip().lower() not in ('i', 'igen', 'y'): print('Megszakítva, semmi sem változott.'); return 3
         arch = os.path.join(DATA, 'archiv', datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S')); os.makedirs(arch)
         for f in ('sessions.json', 'megoldas.json', 'bea_occ.json'):
-            if os.path.exists(os.path.join(DATA, f)): (shutil.copy2 if M is not None and f == 'bea_occ.json' else shutil.move)(os.path.join(DATA, f), os.path.join(arch, f))
+            if os.path.exists(os.path.join(DATA, f)): (shutil.copy2 if megtart and f == 'bea_occ.json' else shutil.move)(os.path.join(DATA, f), os.path.join(arch, f))
         print(f'\nA korábbi adatkészlet és órarend ide került: {arch}')
-        if M is not None:
-            hely = lambda s, m: dict(s, d=m['d'], t=m['t'], m=m['m'], room=m.get('room', ''))
-            regi = {(o['cohs'][0], o['mono']): m for o, m in zip(old['sessions'], M) if o.get('taj')}; nt = [m for o, m in zip(old['sessions'], M) if not o.get('taj')]
-            uj = [hely(s, nt[i]) for i, s in enumerate(x for x in P['sessions'] if not x.get('taj'))]
-            uj += [hely(s, regi[s['cohs'][0], s['mono']]) for s in P['sessions'] if s.get('taj') and (s['cohs'][0], s['mono']) in regi and (s['mode'] is None or regi[s['cohs'][0], s['mono']]['m'] == s['mode'])]
-            json.dump(uj, open(mp, 'w', encoding='utf-8'), ensure_ascii=False); csak_taj = True
+        if megtart:
+            with open(mp, 'w', encoding='utf-8') as f: json.dump(uj, f, ensure_ascii=False)
+            csak_taj = True; uzenet = ('Csak a szaktájékoztatók változtak: a kész órarend megmaradt, a következő futás (ujratervez.bat) illeszti be őket.' if csak_szaktaj else
+                                       f"A kész órarend megmaradt: {marad} alkalom a helyén marad, a következő futás (ujratervez.bat) a többi {len(P['sessions']) - marad} alkalomnak keres helyet.")
     json.dump(P, open(cur, 'w', encoding='utf-8'), ensure_ascii=False)
     S = P['sessions']
     print(f"\nBetöltve: {len({s['row'] for s in S})} tárgysor, {len(S)} alkalom, {sum(s['len'] for s in S)} tanóra, {len(P['size'])} évfolyam, {len(P['monoName'])} oktató, {len(P['rooms'])} terem, {len(P['dates']) // 2} hétvége.")
-    if csak_taj: print('Csak a szaktájékoztatók változtak: a kész órarend megmaradt, a következő futás (ujratervez.bat) illeszti be őket.'); return 4
+    if csak_taj: print(uzenet); return 4
     return 0
 
 

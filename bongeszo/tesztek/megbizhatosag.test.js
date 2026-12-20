@@ -52,6 +52,12 @@ const { HTML, url, launch, sleep, kep, ok, vege } = require('./kozos');
   ok('a változatváltó csak akkor látszik, ha van eredeti változat', (fej[0] === 0) === fej[1], fej);
   ok('a fejléc féléve a naptárból számolódik', fej[2] === `${a}/${String((a + 1) % 100).padStart(2, '0')}. tanév, ${tav ? 'tavaszi' : 'őszi'} félév`, fej);
 
+  // Menü: három csoport elválasztóval, egyértelmű nevek; a nézetek címe (hash) nem változott
+  const menu = await p.evaluate(() => ({ sep: document.querySelectorAll('#tabs .tsep').length, nev: [...document.querySelectorAll('#tabs a')].map(a => a.textContent.replace(/\d+$/, '').trim()), hash: [...document.querySelectorAll('#tabs a')].map(a => a.getAttribute('href')) }));
+  ok('a menü csoportosítva van, a két hasonló nevű nézet neve egyértelmű', menu.sep === 3 && menu.nev.includes('Kézi módosítások') && menu.nev.includes('Közzététel óta változott') && !menu.nev.includes('Módosítások') && !menu.nev.includes('Változások') && menu.hash.includes('#modositasok') && menu.hash.includes('#valtozasok'), menu);
+  const rov = await p.evaluate(() => { S.view = 'beallitasok'; render(); const b = document.getElementById('main').innerText; S.view = 'sugo'; render(); return [b.includes('Hogyan működik az optimalizáló?') && !b.includes('Mit dönt el.'), !!document.getElementById('h-indit'), !!document.getElementById('h-mukodes')]; });
+  ok('a Beállítások nézet magyarázatai a Súgóba kerültek, a nézet csak hivatkozik rájuk', rov.every(Boolean), rov);
+
   // 5. Értelmezhetetlen nézetállapot (más órarendből vagy régebbi változatból) nem ad üres lapot
   await p.evaluate(() => { localStorage.setItem('lev-orarend-v1', JSON.stringify({ view: 'terem', room: 'NINCS', coh: 5, tea: null, wk: 99, sel: 9999, sort: 'zz', sortDir: 'x', opt: { day: 'abc' }, progs: 'Q', hmDim: 'bogus', wkDim: 'bogus', ver: 'nincs', mode: 7, q: 12 })); });
   await p.goto(url('terem'), { waitUntil: 'load' }); await p.reload({ waitUntil: 'load' });

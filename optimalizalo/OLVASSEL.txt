@@ -96,6 +96,12 @@ Közzététel egy lépésben
   2. Indítsd el a betolt.bat fájlt. Hibánál felsorolja, mit kell javítani, és semmit sem változtat.
      Ha minden rendben, megerősítés után a régi adatkészlet és órarend az adatok\archiv mappába kerül,
      elkészül az első órarend, és megnyílik a böngészőben.
+     Kész órarend mellett a munkafüzet kisebb javítása (új tárgy, új tiltott nap, más terem vagy létszám) után
+     a betolt.bat megtartja az órarendet: ami nem változott, a helyén marad, csak az új és a megváltozott alkalmak
+     kapnak helyet, és az mozdul el, ami az új feltételek miatt nem maradhat. A program előre kiírja, hány alkalom
+     marad a helyén. Ha az alkalmak több mint fele megváltozott, új órarend készül.
+     Figyelem: a böngészőben kézzel áthelyezett alkalmak csak akkor számítanak a kész órarend részének, ha utána
+     volt alapos újratervezés vagy teljes optimalizálás (ezek mentik az órarendet a program mappájába).
   3. Év közben kisebb változás (új tárgy, új oktató, új évfolyam, oktatócsere, órabontás, tárgy törlése)
      a böngésző Igények nézetében is felvihető; a beállításfájllal a program ezt is átveszi.
   A mostani adatkészletből bármikor új mintafüzet írható ki:

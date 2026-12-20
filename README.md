@@ -56,6 +56,13 @@ A böngészős tesztek környezeti változói: `ORAREND_HTML` (másik felületf�
 `ORAREND_KEPEK` (képernyőképek mappája). A tesztek tetszőleges adatkészleten futnak, de valódi adattal készült
 képernyőképet ne tölts fel sehová.
 
+### A kész órarend megtartása betöltéskor
+
+A `felev.py betolt` a munkafüzet változása után nem dobja el a kész órarendet: az alkalmakat tartalom szerint párosítja a korábbiakkal
+(tárgykód, oktató, az alkalom sorszáma és hossza; szaktájékoztatónál évfolyam és szakfelelős), a párosítottak helyét átviszi az új
+`adatok/megoldas.json` fájlba, és 4-es kóddal tér vissza. A `betolt.bat` erre minimális változtatású újratervezést indít (`run.py --mod ujraterv`),
+amely a hiányos kiinduló órarendből a hiányzó alkalmakat beilleszti. Ha az alkalmak kevesebb mint fele párosítható, teljes optimalizálás fut.
+
 ### Hol kell módosítani egy új szabálynál
 
 Egy új kemény feltételt öt helyen kell felvenni, különben a felület és az optimalizáló mást fog gondolni:

@@ -74,10 +74,10 @@ def main():
     terem0 = {s['id']: (s['d'], s['t'], s['m'], s.get('room') or '') for s in json.load(open(mp, encoding='utf-8'))} if hint else {}      # a kiinduló órarend termei
     if cfg.get('igenyek'): terem0 = {}      # a szerkesztett igények átszámozzák az alkalmakat
     if hint and len(hint) != len(P['sessions']):
-        # Hiányos kiinduló órarend csak akkor használható, ha a betöltés hagyta meg (új szaktájékoztató vár beillesztésre): minden eleme ugyanarra az alkalomra mutat.
+        # Hiányos kiinduló órarend csak akkor használható, ha a betöltés hagyta meg (új vagy megváltozott alkalom, szaktájékoztató vár beillesztésre): minden eleme ugyanarra az alkalomra mutat.
         M = json.load(open(mp, encoding='utf-8')); n = len(P['sessions'])
         if not (len(M) < n and all(0 <= m['id'] < n and all(P['sessions'][m['id']].get(k) == m.get(k) for k in ('code', 'mono', 'len', 'k')) for m in M)): hint = None
-        else: print(f'  A kiinduló órarendből {n - len(M)} alkalom hiányzik (új szaktájékoztató): a többi a helyén marad, ezek most kapnak helyet.')
+        else: print(f'  A kiinduló órarendből {n - len(M)} alkalom hiányzik (új vagy megváltozott alkalom, szaktájékoztató): a többi a helyén marad, ezek most kapnak helyet.')
     if cfg.get('igenyek'):
         # Az Igények nézetben szerkesztett órabontás és oktatói igények: az alkalomlista ebből épül újra.
         base = P['sessions']; new = []

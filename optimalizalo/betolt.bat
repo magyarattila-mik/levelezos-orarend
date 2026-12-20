@@ -49,7 +49,7 @@ exit /b 0
 
 :csaktaj
 echo.
-echo Csak a szaktájékoztatók változtak: a kész órarend megmarad, a program csak ezeket illeszti be.
+echo A kész órarend megmarad: a program csak az új és a megváltozott alkalmakat illeszti be.
 echo.
 "%VENV%\Scripts\python.exe" program\run.py --mod ujraterv %PERC%
 echo.
