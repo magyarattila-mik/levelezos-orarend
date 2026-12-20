@@ -56,6 +56,7 @@ def _build(P, cfg, mode, hint, hardpref, fix=False):
         allowed = [d for d in range(ND) if DATES[d] not in s['busy']]
         if HARDPREF and s['daypref'] in ('péntek', 'szombat'):
             allowed = [d for d in allowed if d % 2 == (0 if s['daypref'] == 'péntek' else 1)]
+        if s.get('taj'): allowed = [d for d in allowed if d < 2]      # szaktájékoztató: csak az első hétvégén
         if s['fix']: allowed = [DATES.index(s['fix'])]
         starts = {}
         for d in allowed:
@@ -154,12 +155,12 @@ def _build(P, cfg, mode, hint, hardpref, fix=False):
         fri = [b[i, d] for d in range(0, ND, 2) if (i, d) in b]; sat = [b[i, d] for d in range(1, ND, 2) if (i, d) in b]
         if s['daypref'] == 'péntek': obj.append(W['pref'] * sum(sat))
         elif s['daypref'] == 'szombat': obj.append(W['pref'] * sum(fri))
-        elif 'K' in s['typ'].values(): obj.append(W['ksat'] * sum(fri))
+        elif 'K' in s['typ'].values() and not s.get('taj'): obj.append(W['ksat'] * sum(fri))
 
     # online arány évfolyamonként
     for c in COH:
-        tot = sum(s['len'] for s in byC[c])
-        inp = sum(s['len'] * M[s['id']] for s in byC[c])
+        tot = sum(s['len'] for s in byC[c] if not s.get('taj'))        # a szaktájékoztató nem számít az online arányba
+        inp = sum(s['len'] * M[s['id']] for s in byC[c] if not s.get('taj'))
         dev = new_int(0, 2 * tot, '')
         tgt = round(2 * tot * (100 - TARGET) / 100)
         m.Add(dev >= 2 * inp - tgt); m.Add(dev >= tgt - 2 * inp)

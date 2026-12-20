@@ -159,6 +159,11 @@ def sotet(rgb):
     r, g, b = int(rgb[0:2], 16), int(rgb[2:4], 16), int(rgb[4:6], 16); return 0.299 * r + 0.587 * g + 0.114 * b < 140
 
 
+def taj(s):
+    """Szaktájékoztató (az Évfolyamok lap jelöléséből készült alkalom): nem Neptun-kurzus, tárgykódja nincs."""
+    return bool(s.get('taj')) or s.get('code') == 'SZAKTAJ'
+
+
 def osszeallit(P, S, B):
     """A teljes csomag lapmodelljei: {képzés: [lap]}, oktatói lapok, figyelmeztetések."""
     tk = lambda r: teremkod(r, B['teremkod']); warn = []; minta = P.get('keszlet') == 'minta'
@@ -178,7 +183,7 @@ def osszeallit(P, S, B):
         for (sh, code), v in sorok.items():
             tea = list(dict.fromkeys(x['teacher'] for x in v)); ora = [str(sum(x['len'] for x in v if x['teacher'] == t)) for t in tea]
             termek = sorted({tk(x['room']) for x in v if x['m'] and x['room']})
-            lista.append(dict(szin=col[sh], ertek=[sh, v[0]['name'], code, '\n'.join(tea), ' + '.join(ora), ', '.join((['online'] if any(not x['m'] for x in v) else []) + termek)]))
+            lista.append(dict(szin=col[sh], ertek=[sh, v[0]['name'], '' if taj(v[0]) else code, '\n'.join(tea), ' + '.join(ora), ', '.join((['online'] if any(not x['m'] for x in v) else []) + termek)]))
         label = lambda s: f"{s['short']} [{s['mono']}]" + (' – ZH' if s['zh'] else '') + (f"\n{tk(s['room'])}" if s['m'] and s['room'] else '')
         cim = elo + (f"{B['kepzesek'].get(k, k)} {lapnev[len(k):].strip()}" if lapnev.startswith(k) else lapnev)
         lap, w = lapmodell(cim, items, P, B, label, lambda s, col=col: col[s['short']], lista, allapot)
@@ -273,7 +278,7 @@ def neptun(P, S, B, path):
     from openpyxl.utils import get_column_letter as CL
     D, SL = P['dates'], P['slots']; tk = lambda r: teremkod(r, B['teremkod'])
     kulcs = lambda s: (s['code'], s['name'], s['teacher'], s['mono'])
-    rend = sorted(S, key=lambda s: (s['code'], s['name'], s['teacher'], s['d'], s['t']))
+    rend = sorted([s for s in S if not taj(s)], key=lambda s: (s['code'], s['name'], s['teacher'], s['d'], s['t']))      # a szaktájékoztató nem kerül a Neptunba
     wb = Workbook(); ws = wb.active; ws.title = 'Kurzusonként'
     fej = ['Tárgykód', 'Tárgynév', 'Oktató', 'Évfolyamok', 'Dátum', 'Nap', 'Kezdés', 'Vége', 'Tanóra', 'Forma', 'Terem', 'ZH', 'Rögzítve']
     ws.append(fej); sav = PatternFill('solid', fgColor='FFF2F2F2'); elozo = None; csikos = False

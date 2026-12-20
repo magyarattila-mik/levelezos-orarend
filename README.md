@@ -122,6 +122,18 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
 Az automata tesztek kitalált adaton futnak, ezért a valódi adatokon végzett kézi próba nem hagyható ki: a valódi félév
 nagyobb és szorosabb, mint a minta.
 
+## Szaktájékoztató
+
+Az induló évfolyamnak az első hétvégén kb. egyórás szaktájékoztatót tart a szakfelelős (tavasszal csak a mesterszakok
+indulnak, ősszel minden szak). A munkafüzet Évfolyamok lapján két oszlop vezérli: `Szakfelelős (monogram)` és
+`Szaktájékoztató` (üres / igen / online / személyes). A betöltés (`felev.py`) ebből 1 tanórás alkalmat készít
+(`taj: true`, kód `SZAKTAJ`, az évfolyamnak kötelező), az adatkészletben `lead` és `taj` őrzi a jelölést. Szabályok:
+csak a naptár első két napjára kerülhet (`solve.py`, a böngésző `probe`/`analyze`/`buildProblem`, `out.py`), a
+napon belüli forma-szabályok rá is érvényesek, az online arányba nem számít, a Neptun-listákból kimarad
+(`kozzetesz.py`, a böngésző Változások nézete), a közzétett tárgylistában tárgykód nélkül áll. Az igényűrlapon a
+szakfelelős a formáját adhatja meg; a begyűjtés az Évfolyamok lapra írja. Tesztek: `tesztek/teszt_szaktaj.py`,
+`bongeszo/tesztek/szaktaj.test.js`.
+
 ## Telephely
 
 Az évfolyamnak és a teremnek telephelye van (Veszprém, Zalaegerszeg, Nagykanizsa; a munkafüzet Évfolyamok és Termek

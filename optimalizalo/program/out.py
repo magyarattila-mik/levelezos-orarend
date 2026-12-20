@@ -24,6 +24,7 @@ for i, a in enumerate(S):
     if a['t'] + a['len'] > 12: err.append(('napon túlnyúlik', a['name']))
     if DATES[a['d']] in a['busy']: err.append(('tiltott nap', a['name'], a['mono']))
     if a['fix'] and DATES[a['d']] != a['fix']: err.append(('fix nap', a['name']))
+    if a.get('taj') and a['d'] > 1: err.append(('szaktájékoztató nem az első hétvégén', a['cohs'][0], a['mono']))
     if a['mode'] is not None and a['mode'] != a['m']: err.append(('forma', a['name']))
     for b in S[i + 1:]:
         if ov(a, b):
@@ -69,7 +70,7 @@ for s in INP:
         v = m.NewBoolVar(''); xv[s['id'], r] = v
         for part in r.split('+'):      # összenyitható terem (pl. A227+A228): a részeit is lefoglalja
             per[part].append(m.NewOptionalFixedSizeIntervalVar(A, s['len'], v, ''))
-        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) + (20 if '+' in r else 0) - (10 if r == s['reqroom'] else 0)
+        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) + (20 if '+' in r else 0) - (10 if r == s['reqroom'] else 0) - (200 if r == sol[s['id']].get('room0') else 0)      # room0: a helyén maradt alkalom korábbi terme
         cost.append(c * v)
     m.AddExactlyOne(xv[s['id'], r] for r in cs)
 for r, iv in per.items(): m.AddNoOverlap(iv)
@@ -88,8 +89,9 @@ stat = []
 for c in COH:
     ss = [s for s in S if c in s['cohs']]; days = sorted({s['d'] for s in ss})
     load = sum(s['len'] for s in ss); inp = sum(s['len'] for s in ss if s['m'])
+    lr = sum(s['len'] for s in ss if not s.get('taj')) or 1; ir = sum(s['len'] for s in ss if s['m'] and not s.get('taj'))      # az online arányba a szaktájékoztató nem számít
     spans = [max(s['t'] + s['len'] for s in ss if s['d'] == d) - min(s['t'] for s in ss if s['d'] == d) for d in days]
-    stat.append((c, P['size'][c], load, len(days), sum(1 for d in days if 1 in dm[c, d]), round(100 * (load - inp) / load),
+    stat.append((c, P['size'][c], load, len(days), sum(1 for d in days if 1 in dm[c, d]), round(100 * (lr - ir) / lr),
                  sum(spans) - load, max(spans), sum(1 for x in spans if x > 8)))
 prefv = [s for s in S if (s['daypref'] == 'péntek' and s['d'] % 2) or (s['daypref'] == 'szombat' and not s['d'] % 2)]
 td = collections.defaultdict(set)

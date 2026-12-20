@@ -62,6 +62,19 @@ const URLAP = path.resolve(process.env.ORAREND_URLAP || path.join(DIST, 'igenyur
   const termek = await p.$$eval(`#c${spec.zeg.i}-room option`, o => o.map(x => x.value));
   ok('zalaegerszegi tárgyhoz csak zalaegerszegi terem kérhető', termek.includes('Z1') && termek.includes('ZG1') && !termek.includes('E1') && termek.includes('előadó'), termek);
 
+  // szakfelelős: a szaktájékoztató formája választható, és az első hétvége két napja közül legalább az egyik szabad kell legyen
+  const szf = await ev(() => { const q = D.people.find(q => (q.taj || []).length); return q ? { m: q.m, coh: q.taj[0].coh } : null; });
+  ok('a mintában van szakfelelős szaktájékoztatóval', !!szf, szf);
+  await p.select('#ki', szf.m);
+  await ev(() => { for (const k in URLAP.st.c) { const t = URLAP.st.c[k]; if (t.form === 'személyes') t.form = 'mindegy'; } URLAP.st.busy = []; URLAP.rajz(); });
+  ok('a szaktájékoztató külön blokkban látszik', await ev(() => !!document.getElementById('taj') && !!document.getElementById('taj-0')) && (await hibak()) === 0);
+  await p.select('#taj-0', 'online');
+  ok('a választott forma a válaszba kerül', await p.evaluate(c => { const t = URLAP.valasz().taj; return t.length === 1 && t[0].coh === c && t[0].form === 'online'; }, szf.coh));
+  await p.click('.napok .het:nth-child(1) .nap:nth-child(1)'); ok('az első hétvége egyik napja lehet elfoglalt', (await hibak()) === 0);
+  await p.click('.napok .het:nth-child(1) .nap:nth-child(2)');
+  ok('az első hétvége mindkét napja nem lehet elfoglalt', (await hibak()) === 1 && !(await menthet()), await p.$eval('#taj-err', e => e.textContent));
+  await p.click('.napok .het:nth-child(1) .nap:nth-child(2)'); ok('egy nap felszabadítása után menthető', (await hibak()) === 0 && await menthet());
+
   // a mentett válasz visszatölthető, és a begyűjtő program (igeny.py) elfogadja
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orarend_urlap_')), val = path.join(tmp, 'igenyek', 'valaszok'); fs.mkdirSync(val, { recursive: true });
   const fajl = path.join(val, `igeny_${ki.m}.json`); fs.writeFileSync(fajl, mentett);

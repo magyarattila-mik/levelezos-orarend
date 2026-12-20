@@ -71,7 +71,13 @@ def main():
     P = json.load(open(os.path.join(src, 'sessions.json'), encoding='utf-8'))
     mp = os.path.join(src, 'megoldas.json')      # új félévnél még nincs kiinduló órarend
     hint = [dict(id=s['id'], d=s['d'], t=s['t'], m=s['m']) for s in json.load(open(mp, encoding='utf-8'))] if os.path.exists(mp) else None
-    if hint and len(hint) != len(P['sessions']): hint = None
+    terem0 = {s['id']: (s['d'], s['t'], s['m'], s.get('room') or '') for s in json.load(open(mp, encoding='utf-8'))} if hint else {}      # a kiinduló órarend termei
+    if cfg.get('igenyek'): terem0 = {}      # a szerkesztett igények átszámozzák az alkalmakat
+    if hint and len(hint) != len(P['sessions']):
+        # Hiányos kiinduló órarend csak akkor használható, ha a betöltés hagyta meg (új szaktájékoztató vár beillesztésre): minden eleme ugyanarra az alkalomra mutat.
+        M = json.load(open(mp, encoding='utf-8')); n = len(P['sessions'])
+        if not (len(M) < n and all(0 <= m['id'] < n and all(P['sessions'][m['id']].get(k) == m.get(k) for k in ('code', 'mono', 'len', 'k')) for m in M)): hint = None
+        else: print(f'  A kiinduló órarendből {n - len(M)} alkalom hiányzik (új szaktájékoztató): a többi a helyén marad, ezek most kapnak helyet.')
     if cfg.get('igenyek'):
         # Az Igények nézetben szerkesztett órabontás és oktatói igények: az alkalomlista ebből épül újra.
         base = P['sessions']; new = []
@@ -112,6 +118,9 @@ def main():
     stamp0 = ('MINTA_' if a.minta else '') + datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); stamp = stamp0; k = 1
     while os.path.exists(os.path.join(ROOT, 'eredmeny', stamp)): k += 1; stamp = f'{stamp0}_{k}'      # ugyanabban a percben indított második futás ne írja felül az elsőt
     out = os.path.join(ROOT, 'eredmeny', stamp); os.makedirs(out)
+    for x in sol['sessions']:      # ami a helyén maradt, lehetőleg a termét is tartsa meg (a teremkiosztás ezt előnyben részesíti)
+        t0_ = terem0.get(x['id']) if hint else None
+        if t0_ and t0_[3] and t0_[:3] == (x['d'], x['t'], x['m']): x['room0'] = t0_[3]
     sp = os.path.join(out, 'sol.json'); json.dump(sol, open(sp, 'w', encoding='utf-8'))
     ses = os.path.join(out, 'sessions.json'); json.dump(P, open(ses, 'w', encoding='utf-8'), ensure_ascii=False)
     cp = os.path.join(out, 'beallitasok.json'); json.dump(cfg, open(cp, 'w', encoding='utf-8'), ensure_ascii=False)

@@ -11,6 +11,8 @@ SLOTS = ['08:00', '08:45', '09:45', '10:30', '11:30', '12:15', '13:30', '14:15',
 ROOMS = [['E1', 80, 'L'], ['E2', 50, 'L'], ['E3', 36, 'L'], ['E4', 24, 'L'], ['G1', 40, 'P'], ['G2', 30, 'P'], ['G3', 20, 'P'], ['L1', 20, 'S'], ['Z1', 30, 'L'], ['ZG1', 20, 'P']]
 SITE = {'Példa MSc 2': 'Zalaegerszeg'}; ROOMSITE = {'Z1': 'Zalaegerszeg', 'ZG1': 'Zalaegerszeg'}      # a többi Veszprém
 DAYRULE = {'Minta MSc 2': 'kötelező: szombat', 'Példa MSc 2': 'kötelező: szombat'}
+LEAD = {'Minta MSc 2': 'MA', 'Példa MSc 2': 'PB', 'Minta BSc 2': 'TE'}      # kitalált szakfelelősök
+TAJ = {'Minta MSc 2': 'igen', 'Példa MSc 2': 'online'}                      # szaktájékoztató az induló mesterszakoknak (tavaszi minta)
 SIZE = {'Minta BSc 2': 38, 'Minta BSc 4': 27, 'Minta BSc 6': 18, 'Példa BSc 2': 33, 'Példa BSc 4': 22, 'Minta MSc 2': 14, 'Példa MSc 2': 9}
 TEACHERS = [('MA', 'Dr. Minta Aladár'), ('PB', 'Példa Borbála'), ('TE', 'Dr. Teszt Elek'), ('PP', 'Próba Piroska'), ('KG', 'Dr. Kitalált Gedeon'),
             ('MI', 'Mintás Ilona'), ('SO', 'Dr. Sablon Ottó'), ('VV', 'Vázlat Vilma'), ('HH', 'Dr. Helyőrző Hugó'), ('ME', 'Minta Emese'),
@@ -59,7 +61,15 @@ def general(seed=2030):
             z = r['zh'] and k == len(r['split']) - 1
             S.append(dict(id=len(S), row=ri, k=k, code=r['code'], name=r['name'], short=r['short'], teacher=name[r['mono']], mono=r['mono'], cohs=r['cohs'], typ=r['typ'], len=L, zh=z,
                           fix=None, ws=None, mode=(1 if z else mode), need=r['need'], size=sz, reqroom=('L1' if r['need'] == 'S:L1' else ''), daypref=r['daypref'], why=('Kitalált indoklás: eszközigényes gyakorlat.' if r['mode'] == 1 else ''), busy=busy[r['mono']], site=SITE.get(r['cohs'][0], 'Veszprém')))
-    return dict(keszlet='minta', dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S)},
+    D2 = D[:2]; nrow = len(rows)
+    for c, tj in TAJ.items():                           # szaktájékoztató: 1 tanóra a szakfelelőssel, az első hétvégén
+        m = LEAD[c]
+        if all(d in busy[m] for d in D2): busy[m] = [d for d in busy[m] if d != D2[1]]
+        S.append(dict(id=len(S), row=nrow, k=0, code='SZAKTAJ', name='Szaktájékoztató', short='SZAKTÁJ', teacher=name[m], mono=m, cohs=[c], typ={c: 'K'}, len=1, zh=False, fix=None, ws=None,
+                      mode={'igen': None, 'online': 0, 'személyes': 1}[tj], need='L', size=SIZE[c], reqroom='', daypref='bármelyik', why='', busy=busy[m], site=SITE.get(c, 'Veszprém'), taj=True))
+        nrow += 1
+    for s in S: s['busy'] = busy[s['mono']]
+    return dict(keszlet='minta', lead=LEAD, taj=TAJ, dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S) or m in LEAD.values()},
                 site={c: SITE.get(c, 'Veszprém') for c in SIZE}, roomSite={r[0]: ROOMSITE.get(r[0], 'Veszprém') for r in ROOMS}, dayrule={c: DAYRULE.get(c, 'nincs') for c in SIZE})
 
 

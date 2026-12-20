@@ -86,6 +86,7 @@ footer .bel{max-width:860px;margin:0 auto;display:flex;gap:10px;align-items:cent
 const D = /*URLAP*/null;
 const FORMAT = 'levelezos-igeny-1', MAXBUSY = 3, MINWHY = 10, MAXTXT = 500;
 const FORMAK = [['mindegy', 'bármelyik (személyes vagy online)'], ['online', 'csak online'], ['személyes', 'csak személyes (indoklással)']];
+const TAJFORMAK = [['igen', 'bármelyik (személyes vagy online)'], ['online', 'online'], ['személyes', 'személyes']];
 const NAPIGENY = [['bármelyik', 'bármelyik nap'], ['péntek', 'péntek'], ['szombat', 'szombat']];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = id => document.getElementById(id);
@@ -99,7 +100,7 @@ let mentve = null;      // az utolsó mentés ideje (csak kijelzéshez)
 
 function szemely(mono) { return D.people.find(p => p.m === mono); }
 function kezdo(p) {
-  const st = { mono: p.m, busy: p.busy.slice(0, MAXBUSY), c: {} };
+  const st = { mono: p.m, busy: p.busy.slice(0, MAXBUSY), c: {}, taj: Object.fromEntries((p.taj || []).map(x => [x.coh, x.form || 'igen'])) };
   for (const c of p.courses) {
     let b = c.blocks && c.blocks.length ? c.blocks.map((x, i) => ({ len: x.len, zh: !!x.zh, fix: (c.fix && c.fix[i]) || '' })) : null;
     if (!b) { b = []; let r = c.total; while (r > 0) { const l = Math.min(6, r); b.push({ len: l, zh: false, fix: '' }); r -= l; } }     // javasolt bontás: legfeljebb 6 órás alkalmak
@@ -117,6 +118,8 @@ function valaszt(mono) {
 // Mentett állapot vagy korábbi válasz átvétele: csak a most is létező tárgyak, a többi mező marad a kiinduló értéken.
 function atvesz(s) {
   if (Array.isArray(s.busy)) ST.busy = s.busy.filter(d => D.dates.includes(d));
+  const tj = Array.isArray(s.taj) ? Object.fromEntries(s.taj.map(x => [x.coh, x.form])) : (s.taj || {});
+  for (const k in ST.taj) if (TAJFORMAK.some(f => f[0] === tj[k])) ST.taj[k] = tj[k];
   const src = s.c || Object.fromEntries((s.courses || []).map(c => [c.key, { blocks: (c.blocks || []).map((b, i) => ({ len: b.len, zh: !!b.zh, fix: (c.fix && c.fix[i]) || '' })), form: c.form, why: c.why, room: c.room, day: c.day, co: c.co, note: c.note }]));
   for (const k in ST.c) if (src[k] && Array.isArray(src[k].blocks) && src[k].blocks.length) {
     const a = src[k], t = ST.c[k];
@@ -128,8 +131,12 @@ function atvesz(s) {
 /* ---------- szabályok (ugyanezeket a begyűjtő program is ellenőrzi: program/igeny.py) ---------- */
 function termek(c) { return D.rooms.filter(r => r.s === c.site); }
 function hibak() {
-  const p = szemely(ST.mono), H = { busy: [], c: {}, n: 0 };
+  const p = szemely(ST.mono), H = { busy: [], c: {}, taj: [], n: 0 };
   if (ST.busy.length > MAXBUSY) H.busy.push(`Legfeljebb ${MAXBUSY} elfoglalt nap adható meg (most ${ST.busy.length}).`);
+  if ((p.taj || []).length) {
+    if (D.dates.length >= 2 && ST.busy.includes(D.dates[0]) && ST.busy.includes(D.dates[1])) H.taj.push(`A szaktájékoztató az első hétvégén van (${nap(D.dates[0])} vagy ${nap(D.dates[1])}): a két nap közül legalább az egyik ne legyen elfoglalt nap.`);
+    if (p.taj.some(x => !TAJFORMAK.some(f => f[0] === ST.taj[x.coh]))) H.taj.push('Válassz formát a szaktájékoztatóhoz.');
+  }
   for (const c of p.courses) {
     const t = ST.c[c.key], e = [], sum = t.blocks.reduce((a, b) => a + b.len, 0);
     if (!t.blocks.length) e.push('Legalább egy alkalom kell.');
@@ -153,12 +160,13 @@ function hibak() {
     });
     H.c[c.key] = e; H.n += e.length;
   }
-  H.n += H.busy.length;
+  H.n += H.busy.length + H.taj.length;
   return H;
 }
 function valasz() {
   const p = szemely(ST.mono);
   return { format: FORMAT, stamp: D.stamp, felev: D.felev, mono: p.m, name: p.n, saved: new Date().toISOString(), busy: ST.busy.slice().sort(),
+    taj: (p.taj || []).map(x => ({ coh: x.coh, form: ST.taj[x.coh] })),
     courses: p.courses.map(c => { const t = ST.c[c.key]; return { key: c.key, code: c.code, name: c.name, blocks: t.blocks.map(b => ({ len: b.len, zh: !!b.zh })), fix: t.blocks.map(b => b.fix || null),
       form: t.form, why: t.form === 'személyes' ? t.why.trim() : '', room: t.room, day: t.day, co: t.co, note: t.note.trim() }; }) };
 }
@@ -220,6 +228,9 @@ function rajz() {
     if (mentve) h += `<div id="kesz"><b>A válasz letöltve</b> (${esc(mentve)}): igeny_${esc(p.m)}.json, a böngésző Letöltések mappájában. Küldd el${D.kapcsolat ? ` ide: <b>${esc(D.kapcsolat)}</b>` : ' a tanulmányi referensnek'}. Ha később módosítanál, nyisd meg újra ezt az űrlapot, javíts, ments, és küldd el az új fájlt: mindig a legutóbbi számít.</div>`;
     h += `<section><h2>Elfoglalt napok</h2><p>Jelöld meg, mely tanítási napokon nem tudsz órát tartani (legfeljebb ${MAXBUSY}). <span id="busy-n"><b>${ST.busy.length} / ${MAXBUSY}</b> megjelölve.</span></p>${rajzNapok()}
       <div id="busy-err">${H.busy.length ? `<div class="hiba">${H.busy.map(esc).join('<br>')}</div>` : ''}</div></section>`;
+    if ((p.taj || []).length) h += `<section id="taj"><h2>Szaktájékoztató</h2><p>Szakfelelősként az induló évfolyamnak kb. egyórás (1 tanóra) szaktájékoztatót tartasz az első hétvégén (${nap(D.dates[0])} péntek vagy ${nap(D.dates[1])} szombat). Az időpontot az órarend adja; ha a két nap közül az egyik nem jó, jelöld meg fent elfoglalt napként.</p>
+      <div class="racs">${p.taj.map((x, i) => `<div><label for="taj-${i}">${esc(x.coh)} – forma</label><select id="taj-${i}" data-taj="${esc(x.coh)}">${TAJFORMAK.map(f => opt(f[0], f[1], ST.taj[x.coh])).join('')}</select></div>`).join('')}</div>
+      <div id="taj-err">${H.taj.length ? `<div class="hiba">${H.taj.map(esc).join('<br>')}</div>` : ''}</div></section>`;
     h += `<p class="kis" style="margin:0 2px 10px">${esc(p.n)}: ${p.courses.length} tárgy</p>` + p.courses.map((c, i) => rajzTargy(c, i, H)).join('');
     allapot(H);
   } else { $('allapot').textContent = 'Válaszd ki a neved a listából.'; $('allapot').className = ''; $('ment').setAttribute('aria-disabled', 'true'); }
@@ -250,7 +261,9 @@ $('main').addEventListener('click', ev => {
 $('main').addEventListener('change', ev => {
   const el = ev.target;
   if (el.id === 'ki') { mentve = null; valaszt(el.value); rajz(); return; }
-  if (!ST) return; const x = targyOf(el); if (!x) return; const f = el.dataset.f, i = +el.dataset.i;
+  if (!ST) return;
+  if (el.dataset.taj) { ST.taj[el.dataset.taj] = el.value; mentve = null; tarol(); rajz(); return; }
+  const x = targyOf(el); if (!x) return; const f = el.dataset.f, i = +el.dataset.i;
   if (f === 'len') x.t.blocks[i].len = +el.value; else if (f === 'zh') x.t.blocks[i].zh = el.checked; else if (f === 'fix') x.t.blocks[i].fix = el.value;
   else if (f === 'form' || f === 'room' || f === 'co' || f === 'why' || f === 'note') x.t[f] = el.value;
   else if (f === 'day' && !x.c.lock) x.t.day = el.value;
