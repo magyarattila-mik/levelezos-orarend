@@ -8,9 +8,10 @@ set PYTHONUTF8=1
 set "PY="
 py -3 -c "" >nul 2>nul && set "PY=py -3"
 if not defined PY (python -c "" >nul 2>nul && set "PY=python")
+if not defined PY if exist "%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe" set PY="%LOCALAPPDATA%\levelezos_orarend\venv\Scripts\python.exe"
 if not defined PY (
   echo Nem találok Python-telepítést ezen a gépen.
-  echo Telepítsd a https://www.python.org/downloads/ oldalról ^(a telepítőben pipáld be: "Add python.exe to PATH"^), majd indítsd újra ezt a fájlt.
+  echo Indítsd el ebben a mappában a telepit.bat fájlt: az mindent feltesz, ami a futtatáshoz kell. Utána indítsd újra ezt a fájlt.
   pause
   exit /b 1
 )
