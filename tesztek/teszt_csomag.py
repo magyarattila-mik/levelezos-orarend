@@ -3,7 +3,8 @@
   python -m unittest discover -s tesztek -p "teszt_*.py" -v
 
 Egy ideiglenes mappában összeállítja a csomagot (eszkozok/csomag.py --perc 0 --teszt-adat), majd végigjárja:
-munkafüzet körbejárása, hibás munkafüzet elutasítása, teljes optimalizálás, újratervezés eseti korlátozással, frissítés,
+munkafüzet körbejárása, hibás munkafüzet elutasítása, teljes optimalizálás, újratervezés eseti korlátozással, frissítés
+(megadott csomagból, a kiadási oldalról letöltve és megosztott mappából),
 és azt, hogy sem a zip kibontása, sem a minta-futás nem ír felül valódi adatot.
 Az ORAREND_TESZT_PERC környezeti változóval a futások időkerete állítható (percben, alapérték 0.3).
 """
@@ -116,6 +117,89 @@ class Csomag(unittest.TestCase):
         with zipfile.ZipFile(rossz, 'w') as z: z.writestr('valami/egyeb.txt', 'x')
         r = py(os.path.join(masolat, 'program', 'frissit.py'), rossz, check=False)
         self.assertNotEqual(r.returncode, 0); self.assertIn('nem a helyi optimalizáló kiadási csomagja', r.stdout + r.stderr)
+
+
+    def test_5b_frissites_a_githubrol(self):
+        """Paraméter nélkül a frissítő a kiadási oldalról tölt le (itt: helyi álkiszolgálóról), kulccsal és anélkül;
+        azonos verziónál nem tesz semmit; ha a hálózat nem megy, a megosztott mappából frissít, de régebbire nem."""
+        import http.server, threading, zipfile
+        zp = os.path.join(self.tmp, 'helyi_optimalizalo.zip'); ell = os.path.join(REPO, 'eszkozok', 'ellenoriz_frissites.py')
+
+        def csomag(nev, ver):                                 # a kiadási zip másolata más verziószámmal
+            cel = os.path.join(self.tmp, nev)
+            with zipfile.ZipFile(zp) as be, zipfile.ZipFile(cel, 'w', zipfile.ZIP_DEFLATED) as ki:
+                for n in be.namelist(): ki.writestr(n, (ver + '\n').encode() if n.endswith('/VERZIO.txt') else be.read(n))
+            return cel
+        v9 = csomag('kiadas_v9.zip', 'v9.0.0'); allapot = {'kulcs': '', 'latta': []}
+
+        class K(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_GET(self):
+                allapot['latta'].append((self.path, self.headers.get('Authorization')))
+                if allapot['kulcs'] and self.headers.get('Authorization') != 'Bearer ' + allapot['kulcs']: self.send_response(404); self.end_headers(); return
+                alap = f'http://127.0.0.1:{self.server.server_port}'
+                if self.path.endswith('/releases/latest'):
+                    b = json.dumps({'tag_name': 'v9.0.0', 'assets': [{'name': 'orarend-bongeszo-minta-v9.0.0.html', 'url': alap + '/x', 'browser_download_url': alap + '/x'},
+                        {'name': 'helyi_optimalizalo-v9.0.0.zip', 'size': os.path.getsize(v9), 'url': alap + '/api-asset', 'browser_download_url': alap + '/nyilvanos.zip'}]}).encode()
+                elif self.path in ('/nyilvanos.zip', '/api-asset'): b = bajt(v9)
+                else: self.send_response(404); self.end_headers(); return
+                self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+        srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), K); threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(lambda: (srv.shutdown(), srv.server_close()))
+        otthon = os.path.join(self.tmp, 'ures_otthon'); os.makedirs(otthon, exist_ok=True)      # a Letöltések mappa ne szóljon bele
+
+        def fut(mappa, api=None, kulcs=''):
+            env = dict(os.environ, ORAREND_FRISSITES_API=api or f'http://127.0.0.1:{srv.server_port}', ORAREND_NEM_NYIT='1', HOME=otthon, USERPROFILE=otthon, PYTHONUTF8='1', ORAREND_GITHUB_KULCS=kulcs)
+            return subprocess.run([sys.executable, os.path.join(mappa, 'program', 'frissit.py')], capture_output=True, text=True, encoding='utf-8', env=env)
+
+        def telepitett(nev):
+            m = os.path.join(self.tmp, nev); shutil.copytree(self.pkg, m); py(ell, m, '--elotte'); return m
+
+        # 1. nyilvános tárhely: kulcs nélkül letölt és telepít, az adatok érintetlenek
+        m = telepitett('gh_nyilvanos'); r = fut(m)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn('v0.0.1  ->  v9.0.0', r.stdout); py(ell, m, '--utana', v9)
+        # 2. másodszorra nincs teendő, és nem készül újabb mentés
+        r = fut(m); self.assertIn('Nincs teendő', r.stdout); self.assertEqual(len(os.listdir(os.path.join(m, 'elozo_verzio'))), 1)
+        # 3. privát tárhely kulcs nélkül: érthető üzenet, semmi sem változik
+        allapot['kulcs'] = 'titkos'; m = telepitett('gh_privat'); r = fut(m)
+        self.assertNotEqual(r.returncode, 0); self.assertIn('nem nyilvános', r.stdout); self.assertIn('minden maradt, ahogy volt', r.stdout + r.stderr)
+        self.assertEqual(bajt(m, 'VERZIO.txt').decode().strip(), 'v0.0.1')
+        # 4. privát tárhely a beallitasok\github_kulcs.txt kulcsával
+        with open(os.path.join(m, 'beallitasok', 'github_kulcs.txt'), 'w', encoding='utf-8') as f: f.write('titkos\n')
+        allapot['latta'].clear(); r = fut(m)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn('v0.0.1  ->  v9.0.0', r.stdout); py(ell, m, '--utana', v9)
+        self.assertIn(('/api-asset', 'Bearer titkos'), allapot['latta'])
+        self.assertTrue(os.path.exists(os.path.join(m, 'beallitasok', 'github_kulcs.txt')), 'a kulcsfájl a frissítés után is megvan')
+        # 5. nincs hálózat: a megosztott mappában lévő újabb csomagból frissít, régebbire nem áll vissza
+        m = telepitett('megosztott'); kozos = os.path.join(self.tmp, 'kozos mappa'); os.makedirs(kozos)
+        with open(os.path.join(m, 'beallitasok', 'frissites_helye.txt'), 'w', encoding='utf-8') as f: f.write(kozos + '\n')
+        holt = 'http://127.0.0.1:9'
+        r = fut(m, holt); self.assertNotEqual(r.returncode, 0); self.assertIn('minden maradt, ahogy volt', r.stdout + r.stderr)
+        shutil.copy(csomag('regi.zip', 'v0.0.1'), os.path.join(kozos, 'helyi_optimalizalo-v0.0.1.zip'))
+        r = fut(m, holt); self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn('nem újabb', r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(m, 'elozo_verzio')))
+        shutil.copy(v9, os.path.join(kozos, 'helyi_optimalizalo-v9.0.0.zip'))
+        r = fut(m, holt); self.assertEqual(r.returncode, 0, r.stdout + r.stderr); self.assertIn('v0.0.1  ->  v9.0.0', r.stdout); py(ell, m, '--utana', v9)
+
+    def test_5c_frissites_ertesites(self):
+        """Verziók összehasonlítása, és az értesítő mondat: csak újabb kiadásnál szól, hálózat nélkül hallgat."""
+        sys.path.insert(0, os.path.join(REPO, 'optimalizalo', 'program'))
+        import frissit
+        self.assertTrue(frissit.ujabb('v0.10.0', 'v0.9.9')); self.assertFalse(frissit.ujabb('v0.5.0', 'v0.5.0')); self.assertFalse(frissit.ujabb('v0.4.9', 'v0.5'))
+        self.assertEqual(frissit.szam('fejlesztői'), ())
+        m = os.path.join(self.tmp, 'ertesites'); os.makedirs(m)
+        with open(os.path.join(m, 'VERZIO.txt'), 'w', encoding='utf-8') as f: f.write('v0.5.0\n')
+        regi = dict(os.environ); self.addCleanup(lambda: (os.environ.clear(), os.environ.update(regi)))
+        os.environ.pop('ORAREND_NEM_NYIT', None); os.environ['LOCALAPPDATA'] = os.path.join(self.tmp, 'appdata')
+        eredeti = frissit.legujabb; self.addCleanup(setattr, frissit, 'legujabb', eredeti); hivas = []
+        frissit.legujabb = lambda k='', timeout=3: (hivas.append(1), ('v0.6.0', 'x', 0))[1]
+        u = frissit.ertesites(m); self.assertIn('v0.6.0', u); self.assertIn('frissit.bat', u)
+        frissit.ertesites(m); self.assertEqual(len(hivas), 1, 'naponta egyszer kérdez')
+        os.environ['LOCALAPPDATA'] = os.path.join(self.tmp, 'appdata2')
+        def nincs(k='', timeout=3): raise frissit.Elerhetetlen('nincs net')
+        frissit.legujabb = nincs; self.assertIsNone(frissit.ertesites(m))
+        os.environ['LOCALAPPDATA'] = os.path.join(self.tmp, 'appdata3'); os.environ['ORAREND_NEM_NYIT'] = '1'
+        frissit.legujabb = eredeti; self.assertIsNone(frissit.ertesites(m))
 
 
     def test_6_kibontas_nem_ir_felul_adatot(self):
