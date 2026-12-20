@@ -125,6 +125,9 @@ def main():
     if relaxed: print(f"Figyelem: az oktatói péntek/szombat igény puha feltétel volt, {Z['napigeny']} alkalom nem a kért napra került.")
     if P.get('keszlet') == 'minta': print('\n' + MINTA_SAV)
     print(f'\nEredmény mappa: {out}\n  orarend-bongeszo.html, orarendjavaslat.xlsx, oktatoi_orarendek_javaslat.xlsx')
+    if not a.nem_nyit:
+        import frissit; uzenet = frissit.ertesites()
+        if uzenet: print('\n' + uzenet)
     if not a.nem_nyit and not os.environ.get('ORAREND_NEM_NYIT'): webbrowser.open('file:///' + html.replace(os.sep, '/').lstrip('/'))
 
 

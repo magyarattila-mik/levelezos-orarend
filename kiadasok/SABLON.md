@@ -2,7 +2,7 @@ Levelezős órarend <<vX.Y.Z>> – mi változott, mit érdemes kipróbálni
 ====================================================================
 
 Kiadás napja: <<ÉÉÉÉ-HH-NN>>
-Frissítés: töltsd le a helyi_optimalizalo-<<vX.Y.Z>>.zip fájlt, hagyd a Letöltések mappában, és indítsd el a frissit.bat fájlt.
+Frissítés: dupla kattintás a frissit.bat fájlra (letölti és telepíti a legújabb kiadást, bejelentkezés nélkül).
 Az adataidhoz a frissítés nem nyúl. A zipet ne bontsd ki a meglévő mappádra; ha mégis megtörténik, a saját adataid akkor sem íródnak felül.
 
 Mi változott

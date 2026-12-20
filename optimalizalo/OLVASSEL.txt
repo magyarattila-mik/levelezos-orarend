@@ -96,14 +96,23 @@ A saját adataid védelme
   Frissíteni ettől még a frissit.bat fájllal érdemes, mert az a régi programváltozatot is elmenti.
 
 Frissítés új kiadásra
-  1. Töltsd le a legújabb helyi_optimalizalo-vX.Y.Z.zip fájlt (bejelentkezve):
-       https://github.com/magyarattila-mik/levelezos-orarend/releases/latest
-     Hagyd a Letöltések mappában, nem kell kicsomagolni.
-  2. Indítsd el a frissit.bat fájlt. Lecseréli a programot, az indítófájlokat, a felület sablonját és a minta mappát.
-     A félév adatai és órarendje (adatok mappa), a munkafüzet, a beállítások és az eredmények változatlanok maradnak.
-     Az előző programváltozat az elozo_verzio mappába kerül.
-  3. A MI_VALTOZOTT.txt leírja, mi változott, és mit érdemes a valódi adatokon kipróbálni.
+  Dupla kattintás a frissit.bat fájlra. Ennyi: a program megnézi az interneten, van-e újabb kiadás, letölti és
+  telepíti. Nem kell hozzá se GitHub-fiók, se bejelentkezés, se kicsomagolás.
+     - Ha már a legfrissebb változat van a gépeden, ezt kiírja, és semmihez sem nyúl.
+     - Lecseréli a programot, az indítófájlokat, a felület sablonját és a minta mappát.
+     - A félév adatai és órarendje (adatok mappa), a munkafüzet, a beállítások, az eredmények, a közzétételi
+       csomagok és az igények változatlanok maradnak.
+     - Az előző programváltozat az elozo_verzio mappába kerül.
+     - A végén megnyílik a MI_VALTOZOTT.txt: mi változott, és mit érdemes a valódi adatokon kipróbálni.
+  Hogy van-e újabb kiadás, azt a futtat.bat és az ujratervez.bat is jelzi a futás végén egy sorban
+  (naponta legfeljebb egyszer néz utána; internet nélkül csendben kihagyja).
   A mostani változat száma a VERZIO.txt fájlban van.
+  Ha a gépen nincs internet, vagy a hálózat nem engedi ki a GitHubra:
+     - kérd el a legújabb helyi_optimalizalo-vX.Y.Z.zip fájlt, tedd a Letöltések mappába (nem kell kicsomagolni),
+       és indítsd el a frissit.bat fájlt; vagy húzd rá a zipet a frissit.bat fájlra;
+     - közös mappából is frissíthet: a beallitasok\frissites_helye.txt fájlba írd be annak a mappának az útvonalát,
+       ahová a kiadások zipjei kerülnek. A program csak a mostaninál újabb csomagot telepíti.
+  A kiadások oldala: https://github.com/magyarattila-mik/levelezos-orarend/releases/latest
 
 Tudnivalók
   - A beállításfájl a böngészőben látott órarendet is tartalmazza, a kézi módosításokkal együtt. A teljes
@@ -117,7 +126,7 @@ Tudnivalók
 
 A mappa tartalma
   futtat.bat, ujratervez.bat   indítófájlok
-  frissit.bat                  frissítés a legújabb kiadásra (az adatokhoz nem nyúl)
+  frissit.bat                  frissítés a legújabb kiadásra egy dupla kattintással (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
   igeny_urlap.bat, igeny_begyujt.bat  oktatói igénybekérő űrlap készítése és a válaszok betöltése a munkafüzetbe
   igenyek\                     kikuldes (az elkészült űrlap), valaszok (a visszakapott fájlok), mentes, jelentések

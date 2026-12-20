@@ -109,7 +109,8 @@ A `Tesztek` folyamat minden feltöltésnél lefut:
    `git push origin vX.Y.Z`). A folyamat összeállítja a csomagot a minta-adatkészlettel, lefuttatja a böngészős
    teszteket, és a kiadáshoz csatolja a `helyi_optimalizalo-<verzió>.zip` és az `orarend-bongeszo-minta-<verzió>.html`
    fájlt. A kiadás leírása maga a tesztlista, és a csomagban `MI_VALTOZOTT.txt` néven is benne van.
-4. **Frissítés a felhasználó gépén.** A zip letöltése után a `frissit.bat` lecseréli a programot, az indítófájlokat és
+4. **Frissítés a felhasználó gépén.** Dupla kattintás a `frissit.bat` fájlra: a kiadási oldalról letölti a legújabb
+   csomagot (bejelentkezés és `gh` nélkül; a repó nyilvános), majd lecseréli a programot, az indítófájlokat és
    az `adatok/template.html` fájlt. A valódi félév (`adatok` többi fájlja, `felev_adatok.xlsx`, `beallitasok`,
    `eredmeny`) érintetlen marad, az előző programváltozat az `elozo_verzio` mappába kerül.
 5. **Kipróbálás valódi adaton.** A tesztelő a `MI_VALTOZOTT.txt` pontjain megy végig. A visszajelzésből hibajegy vagy
