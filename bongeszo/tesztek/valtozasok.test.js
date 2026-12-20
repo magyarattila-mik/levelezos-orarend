@@ -7,7 +7,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text()) });
   await p.goto(url('valtozasok'), { waitUntil: 'load' });
-  await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-kozzetett-v1') }); await p.reload({ waitUntil: 'load' });
+  await p.evaluate(() => { localStorage.removeItem(EKEY); localStorage.removeItem('lev-orarend-kozzetett-v1') }); await p.reload({ waitUntil: 'load' });
   // a fájlmentés és a vágólap helyett rögzítjük, mi került volna ki
   await p.evaluate(() => { window.KI = { f: [], c: [] }; window.saveFile = (n, t) => { KI.f.push([n, t]) }; vCopy = (t) => { KI.c.push(t) } });
   ok('kiinduláskor nincs eltérés', await p.evaluate(() => vDiff(vBaseList(), vCur()).length) === 0 && /Nincs eltérés/.test(await p.$eval('#main', e => e.innerText)));
@@ -73,7 +73,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
 
   // 6. összenyitható terem: a részeivel ütközik az ellenőrzésben, a szabad terem keresésében, az eseti korlátozásban és az optimalizálóban
   const ot2 = await p.evaluate(() => {
-    editAct('revertall', { sure: '' });
+    resetAll();
     const P0 = D.rooms.filter(r => r[2] === 'P').map(r => r[0]), X = P0[1] + '+' + P0[2]; D.rooms.push([X, 60, 'P']); ROOMCAP[X] = 60;
     const L = D.versions.opt; let a = null, c = null;
     for (const x of L) { if (x.m !== 1) continue; c = L.find(y => y !== x && y.m === 1 && y.c !== x.c && y.o !== x.o && !y.h.some(h => x.h.includes(h)) && overlap(x, y)); if (c) { a = x; break; } }

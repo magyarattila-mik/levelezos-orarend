@@ -120,23 +120,28 @@ def beolvas(path):
         if not out: err.append(f'A(z) „{name}” lap üres.')
         return out
     # Naptár
-    dates = []
+    dates = []; naptar_hiba = False      # egy elírt dátum ne hozzon maga után tucatnyi következményhibát
     for i, r in rows('Naptár'):
         d = _date(r[0])
-        if not d: err.append(f'Naptár {i}. sor: nem dátum: „{_txt(r[0])}”.'); continue
+        if not d: err.append(f'Naptár {i}. sor: nem dátum: „{_txt(r[0])}” (a várt alak: ÉÉÉÉ-HH-NN, például 2027-02-05).'); naptar_hiba = True; continue
         dates.append(d)
     if dates != sorted(set(dates)): err.append('Naptár: a napoknak időrendben, ismétlés nélkül kell állniuk.')
-    if len(dates) % 2: err.append('Naptár: páros számú nap kell (hétvégénként péntek és szombat).')
+    if len(dates) % 2 and not naptar_hiba: err.append('Naptár: páros számú nap kell (hétvégénként péntek és szombat).')
     for k in range(0, len(dates) - 1, 2):
+        if naptar_hiba: break
+        if len(dates) % 2:      # hiányzik vagy fölös egy nap: csak az első el nem illő helyet jelezzük, a többi ennek a következménye
+            a = datetime.date.fromisoformat(dates[k])
+            if a.weekday() != 4 or (datetime.date.fromisoformat(dates[k + 1]) - a).days != 1: err.append(f'Naptár: {dates[k]} körül hiányzik vagy fölös egy nap (minden pénteket a másnapi szombatnak kell követnie).'); break
+            continue
         a, b = datetime.date.fromisoformat(dates[k]), datetime.date.fromisoformat(dates[k + 1])
         if a.weekday() != 4 or (b - a).days != 1: err.append(f'Naptár: {dates[k]} és {dates[k + 1]} nem összetartozó péntek–szombat pár.')
     if len(dates) > 30: err.append('Naptár: legfeljebb 15 hétvége (30 nap) adható meg.')
     # Évfolyamok, termek, oktatók
-    size, site, dayrule, rsite, lead, taj, tajrow = {}, {}, {}, {}, {}, {}, {}
+    size, site, dayrule, rsite, lead, taj, tajrow = {}, {}, {}, {}, {}, {}, {}; rossz_evf = set()      # hibás sorú évfolyamok: a rájuk hivatkozó tárgyaknál nem jelzünk újra
     for i, r in rows('Évfolyamok'):
         c = _txt(r[0])
         try: n = int(float(_txt(r[1]))); assert n > 0
-        except Exception: err.append(f'Évfolyamok {i}. sor: hiányzó vagy hibás létszám ({c}).'); continue
+        except Exception: err.append(f'Évfolyamok {i}. sor: hiányzó vagy hibás létszám ({c}). A létszám egész szám legyen.'); rossz_evf.add(c); continue
         if c in size: err.append(f'Évfolyamok {i}. sor: kétszer szerepel: {c}.')
         size[c] = n; st = _site(r[2]); ru = _txt(r[3]).lower() or DAYRULES[0]
         if not st: err.append(f'Évfolyamok {i}. sor ({c}): a telephely {", ".join(SITES)} lehet.'); st = SITE0
@@ -179,14 +184,17 @@ def beolvas(path):
         code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t, co, note, why = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
         if not code or not name: err.append(f'{w}: kód és név is kell.'); continue
         if mono not in tea: err.append(f'{w}: ismeretlen oktató: „{mono}” (vedd fel az Oktatók lapra).'); continue
-        cohs, typ = [], {}
+        cohs, typ = [], {}; hibas_evf = False
         for x in re.split(r'[;,]\s*', cohs_t):
             if not x: continue
             c, _, t = x.rpartition(':') if ':' in x else (x, '', 'K'); c, t = c.strip(), t.strip().upper()
-            if c not in size: err.append(f'{w}: ismeretlen évfolyam: „{c}”.'); continue
+            if c in rossz_evf: hibas_evf = True; continue
+            if c not in size: err.append(f'{w}: ismeretlen évfolyam: „{c}” (az Évfolyamok lapon szereplő név kell, betűre pontosan).'); hibas_evf = True; continue
             if t not in ('K', 'KV'): err.append(f'{w}: az évfolyam típusa K vagy KV lehet ({c}).'); continue
             cohs.append(c); typ[c] = t
-        if not cohs: err.append(f'{w}: nincs évfolyam megadva.'); continue
+        if not cohs:
+            if not hibas_evf: err.append(f'{w}: nincs évfolyam megadva.')
+            continue
         blocks = []
         for x in re.split(r'\s*\+\s*', split):
             m = re.match(r'^(\d{1,2})\s*(zh)?$', x, re.I)
@@ -324,10 +332,14 @@ def betolt(path, igen=False):
     return 0
 
 
-if __name__ == '__main__':
+def main():
     a = sys.argv[1:]
     if a and a[0] == 'sablon': sablon(a[1] if len(a) > 1 else os.path.join(DATA, 'sessions.json'), a[2] if len(a) > 2 else os.path.join(ROOT, 'felev_adatok.xlsx'))
     elif a and a[0] == 'betolt':
         rest = [x for x in a[1:] if x != '--igen']
-        sys.exit(betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a))
-    else: sys.exit(__doc__)
+        return betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a)
+    else: return __doc__
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import hiba; hiba.futtat(main)

@@ -23,11 +23,12 @@ Három védelem van:
 | Mappa | Tartalom |
 |---|---|
 | `bongeszo/template.html` | A teljes böngészős felület egyetlen fájlban (HTML, CSS, JavaScript). Az adat a `/*DATA*/` helyőrző helyére kerül. |
-| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek. |
+| `bongeszo/tesztek/` | Böngészős tesztek (Puppeteer): szerkesztés, igények, új tárgy, optimalizálás, újratervezés, változások és értesítők, nézetek, megbízhatóság (adatvesztés és elakadás elleni védelmek). |
 | `optimalizalo/program/` | `run.py` (vezérlés), `felev.py` (félévi munkafüzet beolvasása), `solve.py` (CP-SAT modell), `out.py` (független ellenőrzés, teremkiosztás, Excel), `build_html.py` (a felület összeállítása). |
 | `optimalizalo/program/igeny.py`, `igenyurlap.html` | Oktatói igénybekérés: `igeny.py urlap` a munkafüzetből egyfájlos, offline kitölthető űrlapot készít (`igenyurlap.html` a sablon, `/*URLAP*/` helyőrzővel), `igeny.py begyujt` a visszakapott `igeny_*.json` válaszokat ellenőrzi és a munkafüzet Tárgyak és Oktatók lapjára írja. A bekérés szabályai két helyen vannak, egyezniük kell: az űrlap `hibak()` függvénye és az `igeny.py` `ellenoriz()` függvénye. |
 | `optimalizalo/program/kozzetesz.py`, `kozzetesz.bat` | Közzétételi csomag egy lépésben: képzésenkénti Excel és PDF, oktatói órarend, Neptun-rögzítési lista. Forrása a böngésző „Közzétételi csomag” gombjával mentett `orarend-kozzetetel.json` vagy a legutóbbi futás. Az Excel és a PDF ugyanabból a lapmodellből (`lapmodell`) készül. |
 | `optimalizalo/program/indito.py`, `orarend.bat` | Indító: megnyitja a legutóbbi órarendet, és csak erről a gépről elérhető kiszolgálót futtat (127.0.0.1, véletlen kapu, véletlen kulcs), amelyen át a felület Beállítások nézete elindítja a `run.py`-t (teljes optimalizálás, alapos újratervezés), lekérdezi az állását és megnyitja az eredményt. A felületen az `IND` objektum és az `ind*` függvények a párja. Az asztali parancsikon ikonja: `program/orarend.ico` (ugyanaz a rajz, mint a felület lapikonja). |
+| `optimalizalo/program/hiba.py` | Közös hibakezelés a parancssori programokhoz (`hiba.futtat(main)`): nyitott fájlnál érthető üzenet, váratlan hibánál a részletek a csomag `hibanaplo.txt` fájljába kerülnek. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
@@ -66,6 +67,8 @@ Egy új kemény feltételt öt helyen kell felvenni, különben a felület és a
 
 - Adatmodell: `D.versions.opt` (javaslat) és `D.versions.bea` (az eredeti kézi órarend, ha van) alkalomlistái.
 - Szerkesztés: `applyChange`, `moveTo`, `probe`, visszavonási verem; mentés a böngésző helyi tárolójába.
+  A módosítások órarendenként külön kulcs alá kerülnek (`EKEY` = `lev-orarend-edits-v1:` + `D.made`, legfeljebb 12 órarendé marad meg), mert a fájlból
+  megnyitott lapok közös tárolón osztoznak. A nézetállapot (`lev-orarend-v1`) közös; induláskor a `cleanState` ellenőrzi.
 - Igények nézet: `E.prefs`, az alkalomlista ebből épül újra (`rebuildOpt`).
 - Böngészős optimalizáló: `makeOptimizer` (szimulált hűtés, kiszorítási láncos javítás), Web Workerben fut.
 - A mentett beállításfájl (`orarend-beallitasok.json`) viszi át a súlyokat, korlátozásokat, rögzítéseket és igényeket a helyi optimalizálóba.

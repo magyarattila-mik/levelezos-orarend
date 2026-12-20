@@ -4,7 +4,7 @@ const { url, launch, sleep, ok, vege } = require('./kozos');
   const b = await launch();
   const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } });
   const errs = []; p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
-  await p.goto(url('beallitasok'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
+  await p.goto(url('beallitasok'), { waitUntil: 'load' }); await p.evaluate(() => { localStorage.removeItem(EKEY); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
   const base = await p.evaluate(() => analyze('opt').M);
   ok('a kiinduló minta-órarend hibátlan', base.hard === 0, base);
   const run = async secs => { await p.evaluate(s => { S.opt.secs = s; runOpt() }, secs); await sleep(500); await p.waitForFunction(() => !optRun, { timeout: secs * 1000 + 60000 });
@@ -22,7 +22,7 @@ const { url, launch, sleep, ok, vege } = require('./kozos');
   ok('a kézi rontás kemény hibát okoz', broken > 0, broken);
   r = await run(8); ok('javító futás után nincs kemény hiba', !r.error && await p.evaluate(() => analyze('opt').M.hard) === 0, r);
   // a rögzített kézi módosítás megmarad
-  await p.evaluate(() => { editAct('revertall', { sure: '' }); S.opt.lock = true; const L = D.versions.opt, ND = D.dates.length;
+  await p.evaluate(() => { resetAll(); S.opt.lock = true; const L = D.versions.opt, ND = D.dates.length;
     for (const s of L) { if (s.fx) continue; for (let d = 0; d < ND; d++) for (let t = 0; t + s.l <= 12; t++) if (!(d === s.d && t === s.t) && probe(s, d, t).sev === 0) { moveTo(s, d, t); window.__k = [s.i, s.d, s.t]; return; } } });
   r = await run(6);
   ok('a rögzített kézi módosítás a helyén marad', await p.evaluate(() => { const s = D.versions.opt[__k[0]]; return s.d === __k[1] && s.t === __k[2] && analyze('opt').M.hard === 0 }), r);

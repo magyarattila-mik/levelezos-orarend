@@ -4,7 +4,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   const b = await launch(); const errs = [];
   const mk = async hash => { const p = await b.newPage(); await p.setViewport({ width: 1500, height: 1000 }); p.on('pageerror', e => errs.push('PAGEERR ' + e.message));
     await p.evaluateOnNewDocument(() => { try { localStorage.setItem('lev-orarend-intro-v1', '1') } catch (e) { } }); await p.goto(url(hash), { waitUntil: 'load' }); return p; };
-  const p = await mk('beallitasok'); await p.evaluate(() => { localStorage.removeItem('lev-orarend-edits-v1'); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
+  const p = await mk('beallitasok'); await p.evaluate(() => { localStorage.removeItem(EKEY); localStorage.removeItem('lev-orarend-v1') }); await p.reload({ waitUntil: 'load' });
   // A „kézi módosítások rögzítése” végig be van kapcsolva. Egy valódi kézi áthelyezésnek a helyén kell maradnia,
   // az optimalizáló által elmozdított alkalmaknak viszont a következő korlátozás elől ki kell tudniuk térni.
   const kezi = await p.evaluate(() => { S.opt.lock = true; const L = D.versions.opt, ND = D.dates.length;
@@ -38,7 +38,7 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   ok('az újratervezés visszavonása után a kézi módosítás megmarad', (n1[0] || !r.moved) && n1[1] === 1, [n1, r.moved]);
   // a mentett állapot őrzi, mi kézi és mi nem: a tárolt szöveget visszatöltve ugyanazt kapjuk (ablakok közti szinkron és újranyitás is ezt az utat járja)
   const vissza = await p.evaluate(k => { const jel = () => JSON.stringify(D.versions.opt.map(s => [s.d, s.t, s.m, s.r, isMod(s) ? (s.a ? 'gép' : 'kézi') : ''])); const a = jel();
-    loadEdits(JSON.parse(localStorage.getItem('lev-orarend-edits-v1'))); const L = D.versions.opt; return [a === jel(), isManual(L[k[0]]), L.filter(isManual).length, L.filter(s => isMod(s) && s.a).length]; }, kezi);
+    loadEdits(JSON.parse(localStorage.getItem(EKEY))); const L = D.versions.opt; return [a === jel(), isManual(L[k[0]]), L.filter(isManual).length, L.filter(s => isMod(s) && s.a).length]; }, kezi);
   ok('mentés és visszatöltés után megmarad, mi kézi és mi nem', vissza[0] && vissza[1] && vissza[2] === 1 && vissza[3] > 0, vissza);
   // 3) a rögzített alkalom teljes futás után is a helyén marad
   const sid = await p.evaluate(() => Math.floor(D.versions.opt.length / 2));

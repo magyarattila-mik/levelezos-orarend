@@ -454,5 +454,4 @@ def main():
 
 
 if __name__ == '__main__':
-    try: main()
-    except KeyboardInterrupt: sys.exit('\nMegszakítva.')
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import hiba; hiba.futtat(main)

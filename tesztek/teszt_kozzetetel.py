@@ -162,7 +162,7 @@ class Csomagban(unittest.TestCase):
         if not K.pdf_kesz(): self.assertEqual(len(glob.glob(os.path.join(ki[0], 'pdf', '*.pdf'))), len([n for n in nevek if n.endswith('.xlsx')]) - 1)
 
     def test_2_nincs_mibol(self):
-        ures = os.path.join(self.tmp, 'ures'); os.makedirs(os.path.join(ures, 'program')); shutil.copy(os.path.join(self.pkg, 'program', 'kozzetesz.py'), os.path.join(ures, 'program'))
+        ures = os.path.join(self.tmp, 'ures'); os.makedirs(os.path.join(ures, 'program')); [shutil.copy(os.path.join(self.pkg, 'program', f), os.path.join(ures, 'program')) for f in ('kozzetesz.py', 'hiba.py')]
         r = subprocess.run([sys.executable, os.path.join(ures, 'program', 'kozzetesz.py'), '--nem-nyit'], capture_output=True, text=True, encoding='utf-8', errors='replace', env=dict(ENV, HOME=ures, USERPROFILE=ures))
         self.assertNotEqual(r.returncode, 0); self.assertIn('Nincs miből közzétenni', r.stderr); self.assertFalse(os.path.exists(os.path.join(ures, 'kozzetetel')))
 

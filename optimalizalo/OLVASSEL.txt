@@ -175,3 +175,9 @@ A mappa tartalma
   minta_futtat.bat             kipróbálás a kitalált adatokkal
   beallitasok\                 ide tehető a böngészőből mentett beállításfájl
   eredmeny\                    futásonként egy mappa
+  hibanaplo.txt                csak akkor jön létre, ha a program váratlan hibába futott: a hiba részletei (ezt küldd el a karbantartónak)
+
+HA A PROGRAM HIBÁT JELEZ
+  „A program nem tud írni ebbe a fájlba”: a megnevezett fájl nyitva van egy másik programban, jellemzően Excelben.
+  Zárd be ott, és indítsd újra a lépést. Semmi sem veszett el.
+  „Váratlan hiba történt”: a részletek a hibanaplo.txt fájlba kerültek. A lépés megismételhető, az adataid épek.
