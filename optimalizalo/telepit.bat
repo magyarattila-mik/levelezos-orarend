@@ -130,14 +130,15 @@ if errorlevel 1 goto hiba_csomag
 rem ---------- 3. parancsikon az asztalra
 :parancsikon
 echo [4/4] Parancsikon az asztalra.
-powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'Levelezos orarend.lnk')); $s.TargetPath=$env:CSOMAG; $s.Description='Levelezos orarend - helyi optimalizalo'; $s.Save()" >nul 2>nul
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut([IO.Path]::Combine([Environment]::GetFolderPath('Desktop'),'Levelezos orarend.lnk')); $s.TargetPath=(Join-Path $env:CSOMAG 'orarend.bat'); $s.WorkingDirectory=$env:CSOMAG; $s.IconLocation=(Join-Path $env:CSOMAG 'program\orarend.ico'); $s.Description='Levelezos orarend - megnyitas a bongeszoben'; $s.Save()" >nul 2>nul
 if errorlevel 1 echo       A parancsikon nem készült el; a program ettől még használható, a mappája: %CSOMAG%
 
 echo.
 echo   A telepítés kész.
 echo.
 echo   A program mappája:  %CSOMAG%
-echo   Az asztalon a "Levelezos orarend" parancsikon ezt a mappát nyitja meg.
+echo   Az asztalon a "Levelezos orarend" parancsikon az orarend.bat fájlt indítja: megnyitja az órarendet a böngészőben,
+echo   és amíg az ablaka nyitva van, a böngészőből indítható a teljes optimalizálás.
 echo.
 echo   Kipróbálás kitalált adatokkal:   minta_futtat.bat
 echo   Saját félév:                     az OLVASSEL.txt "Új félév" része, vagy másold be a meglévő adatokat

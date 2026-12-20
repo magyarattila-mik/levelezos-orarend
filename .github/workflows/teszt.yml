@@ -78,6 +78,12 @@ jobs:
         run: |
           call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\futtat.bat 0.3 < NUL
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_futas.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo 1 || exit /b 1
+      - name: orarend.bat (az indító kiszolgálója elindul és válaszol)
+        shell: cmd
+        run: |
+          call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\orarend.bat --proba < NUL > %RUNNER_TEMP%\indito.txt 2>&1
+          type %RUNNER_TEMP%\indito.txt
+          findstr /c:"INDITO RENDBEN" %RUNNER_TEMP%\indito.txt || exit /b 1
       - name: kozzetesz.bat (közzétételi csomag a legutóbbi futásból, PDF-fel)
         shell: cmd
         run: |
