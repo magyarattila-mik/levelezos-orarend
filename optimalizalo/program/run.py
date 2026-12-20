@@ -1,6 +1,9 @@
 """Helyi órarend-optimalizáló: beállítások beolvasása -> CP-SAT -> ellenőrzés, termek, Excel -> böngésző.
 
-  run.py [--mod teljes|ujraterv] [--perc N] [--beallitas fájl] [--nem-nyit] [--minta]
+  run.py [--mod teljes|ujraterv] [--perc N] [--beallitas fájl] [--nem-nyit] [--minta] [--eredmeny-ide fájl]
+
+Az --eredmeny-ide fájlba a sikeres futás végén gépi összefoglaló kerül (eredménymappa, felület, mutatók): ebből tudja az
+indító (indito.py), hogy a böngészőből indított futás mit hozott.
 
 A --minta a csomag minta mappájában lévő kitalált adatkészlettel fut: az adatok mappához (a valódi félévhez) nem nyúl,
 az eredmény az eredmeny/MINTA_<időbélyeg> mappába kerül, a felületen pedig jelzősáv mutatja, hogy minta-adat látszik.
@@ -27,7 +30,7 @@ def find_settings():
 def main():
     ap = argparse.ArgumentParser(description='Levelezős órarend – helyi optimalizáló')
     ap.add_argument('--mod', choices=['teljes', 'ujraterv'], default='teljes'); ap.add_argument('--perc', type=float, default=None)
-    ap.add_argument('--beallitas'); ap.add_argument('--nem-nyit', action='store_true'); ap.add_argument('--minta', action='store_true')
+    ap.add_argument('--beallitas'); ap.add_argument('--nem-nyit', action='store_true'); ap.add_argument('--minta', action='store_true'); ap.add_argument('--eredmeny-ide')
     a = ap.parse_args(); DATA = MINTA if a.minta else ADATOK
     if not os.path.exists(os.path.join(DATA, 'sessions.json')):
         if a.minta: sys.exit('Nincs meg a minta-adatkészlet (minta\\sessions.json). Indítsd el a frissit.bat fájlt, az visszateszi.')
@@ -63,7 +66,7 @@ def main():
         else: src = cand
     elif sf and kesz: stale = 'a munkafüzetből betöltött mostani adatkészlet előtti órarendhez tartozik'
     if stale:
-        if a.beallitas: sys.exit(f'A megadott beállításfájl {stale}. Mentsd újra a böngészőből.')
+        if a.beallitas: sys.exit(f'NEM SIKERÜLT: A megadott beállítás {stale}. Nyisd meg a legfrissebb órarendet (orarend.bat), és onnan indítsd vagy mentsd újra.')
         print(f'  Ezt a fájlt kihagyom, mert {stale}. Az alapértékekkel számolok.'); cfg = {}
     P = json.load(open(os.path.join(src, 'sessions.json'), encoding='utf-8'))
     mp = os.path.join(src, 'megoldas.json')      # új félévnél még nincs kiinduló órarend
@@ -110,7 +113,9 @@ def main():
         msg = {'INFEASIBLE': 'A feltételek együtt nem teljesíthetők. Oldj fel rögzítést vagy korlátozást.',
                'TIMEOUT': 'Az időkeret alatt nem született megoldás. Adj több időt (például: futtat.bat 30).'}.get(str(e), str(e))
         sys.exit('\nNEM SIKERÜLT: ' + msg)
-    stamp = ('MINTA_' if a.minta else '') + datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); out = os.path.join(ROOT, 'eredmeny', stamp); os.makedirs(out, exist_ok=True)
+    stamp0 = ('MINTA_' if a.minta else '') + datetime.datetime.now().strftime('%Y-%m-%d_%H%M'); stamp = stamp0; k = 1
+    while os.path.exists(os.path.join(ROOT, 'eredmeny', stamp)): k += 1; stamp = f'{stamp0}_{k}'      # ugyanabban a percben indított második futás ne írja felül az elsőt
+    out = os.path.join(ROOT, 'eredmeny', stamp); os.makedirs(out)
     sp = os.path.join(out, 'sol.json'); json.dump(sol, open(sp, 'w', encoding='utf-8'))
     ses = os.path.join(out, 'sessions.json'); json.dump(P, open(ses, 'w', encoding='utf-8'), ensure_ascii=False)
     cp = os.path.join(out, 'beallitasok.json'); json.dump(cfg, open(cp, 'w', encoding='utf-8'), ensure_ascii=False)
@@ -129,6 +134,8 @@ def main():
     if relaxed: print(f"Figyelem: az oktatói péntek/szombat igény puha feltétel volt, {Z['napigeny']} alkalom nem a kért napra került.")
     if P.get('keszlet') == 'minta': print('\n' + MINTA_SAV)
     print(f'\nEredmény mappa: {out}\n  orarend-bongeszo.html, orarendjavaslat.xlsx, oktatoi_orarendek_javaslat.xlsx')
+    if a.eredmeny_ide:
+        with open(a.eredmeny_ide, 'w', encoding='utf-8') as f: json.dump(dict(mappa=out, html=html, osszegzes=Z, relaxed=relaxed, moved=sol['moved'], status=sol['status']), f, ensure_ascii=False)
     if not a.nem_nyit:
         import frissit; uzenet = frissit.ertesites()
         if uzenet: print('\n' + uzenet)

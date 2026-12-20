@@ -24,14 +24,30 @@ Telepítés új gépre
   újraindítható. A program mappájában lévő telepit.bat a futtatáshoz szükséges részeket teszi rendbe.
   Eltávolítás: a program mappájának és a %LOCALAPPDATA%\levelezos_orarend mappának a törlése.
 
-Használat
+Használat a böngészőből (ez az egyszerűbb út)
+  1. Indítsd el dupla kattintással az orarend.bat fájlt (vagy az asztali "Levelezos orarend" parancsikont).
+     Megnyílik a böngészőben a legutóbbi órarend, és nyitva marad egy fekete ablak: ezt hagyd nyitva, amíg dolgozol.
+  2. A böngészőben a Beállítások nézet tetején a "Melyiket válasszam?" táblázat megmutatja, melyik gomb mire való:
+       Gyors újratervezés     közbejött valami, a legkevesebb változzon; a böngészőben fut, másodpercek, visszavonható
+       Alapos újratervezés    ugyanez a teljes megoldóval, ezen a gépen, kb. 3 perc
+       Gyors rendrakás        jobb órarend keresése a böngészőben, kb. 20 másodperc, visszavonható
+       Teljes optimalizálás   a legjobb órarend keresése a teljes megoldóval, ezen a gépen, kb. 10 perc
+     A két "alapos" gomb a fekete ablakon keresztül indítja a programot; fájlt menteni nem kell, a gomb mindent
+     magával visz (súlyok, eseti korlátozások, rögzítések, kézi módosítások, szerkesztett igények).
+  3. A futás állása a böngészőben és a fekete ablakban is látszik, és megszakítható. A végén az "Az új órarend
+     megnyitása" gomb megnyitja az eredményt; a korábbi órarend megmarad. Az eredmény mappája ugyanaz, mint lent.
+  Ha a Beállítások nézet tetején "Nincs kapcsolat" áll, a fekete ablak nincs nyitva: indítsd el újra az orarend.bat fájlt.
+  A program csak erről a gépről és csak az így megnyitott órarendből érhető el, az internet felől nem.
+  Kipróbálás kitalált adatokkal: minta_futtat.bat, majd parancssorból  orarend.bat minta
+
+Használat indítófájlokkal (böngészős gomb nélkül)
   1. Az órarend-böngésző Beállítások nézetében állítsd be a súlyokat, vedd fel az eseti korlátozásokat,
      rögzítsd, aminek maradnia kell, majd nyomd meg a "Beállítások mentése fájlba" gombot.
      A fájl (orarend-beallitasok.json) maradhat a Letöltések mappában, vagy áttehető ide a beallitasok mappába.
      A program a legfrissebbet használja. Beállításfájl nélkül az alapértékekkel számol.
   2. Indítsd el dupla kattintással:
        futtat.bat       teljes optimalizálás, 10 perc (a legjobb órarendet keresi a mostaniból indulva)
-       ujratervez.bat   újratervezés minimális változtatással, 3 perc
+       ujratervez.bat   alapos újratervezés minimális változtatással, 3 perc
                         (a korlátozások miatt szükséges legkevesebb alkalmat mozdítja el)
      Más időkeret parancssorból adható meg percben, például:  futtat.bat 30
   3. A végén megnyílik a böngésző az új órarenddel. Minden futás külön mappát kap:
@@ -143,13 +159,15 @@ Tudnivalók
     mentsd újra a beállításokat: az a fájl már az új órarendet tartalmazza.
 
 A mappa tartalma
-  futtat.bat, ujratervez.bat   indítófájlok
+  orarend.bat                  az órarend megnyitása a böngészőben; amíg az ablaka nyitva van, a teljes optimalizálás
+                               és az alapos újratervezés a böngészőből indítható
+  futtat.bat, ujratervez.bat   a teljes optimalizálás és az alapos újratervezés indítása böngésző nélkül
   telepit.bat                  telepítés új gépre, illetve a futtatáshoz szükséges részek rendbetétele
   frissit.bat                  frissítés a legújabb kiadásra egy dupla kattintással (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
   igeny_urlap.bat, igeny_begyujt.bat  oktatói igénybekérő űrlap készítése és a válaszok betöltése a munkafüzetbe
   igenyek\                     kikuldes (az elkészült űrlap), valaszok (a visszakapott fájlok), mentes, jelentések
-  program\                     run.py (vezérlés), felev.py (munkafüzet beolvasása), solve.py (CP-SAT modell), out.py (ellenőrzés, termek, Excel),
+  program\                     indito.py (a böngészős gombok kiszolgálója), run.py (vezérlés), felev.py (munkafüzet beolvasása), solve.py (CP-SAT modell), out.py (ellenőrzés, termek, Excel),
                                build_html.py (a böngészős felület összeállítása)
   adatok\                      sessions.json (alkalmak, oktatói igények, termek), megoldas.json (kiinduló órarend),
                                bea_occ.json (az eredeti kézi órarend), template.html (a felület sablonja)
