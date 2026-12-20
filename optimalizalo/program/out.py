@@ -70,7 +70,7 @@ for s in INP:
         v = m.NewBoolVar(''); xv[s['id'], r] = v
         for part in r.split('+'):      # összenyitható terem (pl. A227+A228): a részeit is lefoglalja
             per[part].append(m.NewOptionalFixedSizeIntervalVar(A, s['len'], v, ''))
-        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) + (20 if '+' in r else 0) - (10 if r == s['reqroom'] else 0)
+        c = (cap[r] - min(s['size'], cap[r])) // 10 + (0 if r.startswith('I') or r == 'PC0' else 15) + (20 if '+' in r else 0) - (10 if r == s['reqroom'] else 0) - (200 if r == sol[s['id']].get('room0') else 0)      # room0: a helyén maradt alkalom korábbi terme
         cost.append(c * v)
     m.AddExactlyOne(xv[s['id'], r] for r in cs)
 for r, iv in per.items(): m.AddNoOverlap(iv)
