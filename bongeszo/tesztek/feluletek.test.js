@@ -27,6 +27,8 @@ const { url, launch, sleep, kep, ok, vege } = require('./kozos');
   await kep(p, 'feluletek-optimalizalas');
   await p.evaluate(() => { while (undo.length) undoLast() }); ok('az optimalizálás visszavonható', await p.evaluate(() => nEdits()) === 0);
   for (const v of ['attekintes', 'evfolyam', 'oktato', 'terem', 'hetvege', 'lista', 'ellenorzes', 'modositasok', 'igenyek', 'beallitasok', 'sugo']) { await p.evaluate(v => { location.hash = v }, v); await sleep(150); ok('nézet: ' + v, (await p.$eval('#main', e => e.innerText)).trim().length > 20); }
+  const ver = await p.evaluate(() => { location.hash = 'sugo'; return [D.ver || '', (document.getElementById('progver') || {}).textContent || '', (document.getElementById('verzio-sor') || {}).textContent || '', (IND.st = { verzio: 'v99.0.0' }, indPaint(), document.getElementById('verzio-sor').textContent)] });
+  ok('a programváltozat látszik a fejlécben és a Súgóban, és az indító eltérő változatát is kiírja', ver[0] ? (ver[1].endsWith(ver[0]) && ver[2].includes(ver[0]) && ver[3].includes(ver[0]) && ver[3].includes('v99.0.0')) : ver[3].includes('v99.0.0'), ver);
   await p.setViewport({ width: 420, height: 800 }); await p.goto(url('oktato')); await p.reload({ waitUntil: 'load' }); await kep(p, 'feluletek-keskeny');
   ok('keskeny képernyőn nincs vízszintes túlcsordulás a törzsön', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
   await vege(b, errs);

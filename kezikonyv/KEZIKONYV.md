@@ -229,7 +229,7 @@ Bármelyik órára kattintva jobbra megnyílik a részletpanel: időpont, oktat�
 
 ### Több ablak, több monitor
 
-Az **Új ablak** gomb második ablakot nyit, amely áthúzható a másik monitorra. A két ablakban más-más nézet lehet, és összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik, és az egyikben kiválasztott órára a másik is odaugrik. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.
+Az **Új ablak** gomb második ablakot nyit, amely áthúzható a másik monitorra. A két ablakban más-más nézet lehet, és összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik. Egy óra részletei csak abban az ablakban nyílnak meg, ahol rákattintottál; a többi ablak nézete közben nem változik. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.
 
 ### Ellenőrzés
 

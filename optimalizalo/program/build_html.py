@@ -37,7 +37,10 @@ def build(sessions, megoldas, bea_occ, template, out, made, cfg=None):
     names = dict(P['monoName'])
     for s in S: names.setdefault(s['mono'], s['teacher'])
     for s in bea: names.setdefault(s['o'], s['o'])
-    D = dict(dates=DATES, slots=SLOTS, rooms=P['rooms'], site=P.get('site', {}), roomSite=P.get('roomSite', {}), size=P['size'], teachers=names, notes=P['notes'], versions=dict(opt=opt, bea=bea), made=made, minta=(P.get('keszlet') == 'minta'),
+    try:      # a program változata (a csomag VERZIO.txt fájlja): a felület a fejlécben és a Súgóban mutatja
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'VERZIO.txt'), encoding='utf-8') as f: ver = f.read().strip()
+    except OSError: ver = ''
+    D = dict(dates=DATES, slots=SLOTS, rooms=P['rooms'], site=P.get('site', {}), roomSite=P.get('roomSite', {}), size=P['size'], teachers=names, notes=P['notes'], versions=dict(opt=opt, bea=bea), made=made, ver=ver, minta=(P.get('keszlet') == 'minta'),
              cons0=[c for c in cfg.get('constraints', []) if c.get('date') in DATES], pins0=[int(p['id']) for p in cfg.get('pins', [])])
     data = json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
     t = open(template, encoding='utf-8').read()
