@@ -5,6 +5,8 @@ Mire való?
   A teljes órarend-optimalizálót (Google OR-Tools CP-SAT) futtatja a saját gépeden, Claude nélkül.
   A böngészős felület beépített keresője gyors rendrakásra való; ez a program az alaposabb megoldó.
 
+Részletes, képes leírás: KEZIKONYV.pdf ebben a mappában (felhasználói kézikönyv a telepítéstől a közzétételig).
+
 Mi kell hozzá?
   Windows 10 vagy újabb, és az első alkalommal internet. Új gépre a telepit.bat mindent feltesz (lásd lent).
   Ha a gépen már van Python 3.9 vagy újabb, a program azt használja; ha nincs, a telepítő saját példányt tölt le.
@@ -139,7 +141,7 @@ Frissítés új kiadásra
   Dupla kattintás a frissit.bat fájlra. Ennyi: a program megnézi az interneten, van-e újabb kiadás, letölti és
   telepíti. Nem kell hozzá se GitHub-fiók, se bejelentkezés, se kicsomagolás.
      - Ha már a legfrissebb változat van a gépeden, ezt kiírja, és semmihez sem nyúl.
-     - Lecseréli a programot, az indítófájlokat, a felület sablonját és a minta mappát.
+     - Lecseréli a programot, az indítófájlokat, a kézikönyvet, a felület sablonját és a minta mappát.
      - A félév adatai és órarendje (adatok mappa), a munkafüzet, a beállítások, az eredmények, a közzétételi
        csomagok és az igények változatlanok maradnak.
      - Az előző programváltozat az elozo_verzio mappába kerül.
@@ -169,6 +171,7 @@ A mappa tartalma
                                és az alapos újratervezés a böngészőből indítható
   futtat.bat, ujratervez.bat   a teljes optimalizálás és az alapos újratervezés indítása böngésző nélkül
   telepit.bat                  telepítés új gépre, illetve a futtatáshoz szükséges részek rendbetétele
+  KEZIKONYV.pdf                felhasználói kézikönyv (a frissítés mindig az aktuálisra cseréli)
   frissit.bat                  frissítés a legújabb kiadásra egy dupla kattintással (az adatokhoz nem nyúl)
   betolt.bat, felev_adatok.xlsx  új félév betöltése és a hozzá tartozó munkafüzet
   igeny_urlap.bat, igeny_begyujt.bat  oktatói igénybekérő űrlap készítése és a válaszok betöltése a munkafüzetbe
