@@ -1,11 +1,49 @@
 """Az órarend-böngésző (egyetlen HTML-fájl) összeállítása egy megoldásból.
 Használat: build_html.py sessions.json megoldas.json bea_occ.json template.html kimenet.html bélyeg [beallitasok.json]"""
-import collections, json, sys
+import collections, hashlib, json, os, re, sys
+
+
+ADAT = re.compile(r'(<script type="application/json" id="data">)(.*?)(</script>)', re.S)
+
+
+def verzio():
+    """A program változata (a csomag VERZIO.txt fájlja); a felület a fejlécben és a Súgóban mutatja."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'VERZIO.txt'), encoding='utf-8') as f: return f.read().strip()
+    except OSError: return ''
+
+
+def lenyomat(sablon_szoveg):
+    return hashlib.sha1(sablon_szoveg.encode('utf-8')).hexdigest()[:12]
+
+
+def felulet_frissit(html, template):
+    """Egy kész órarendfájl felületét a mostani sablonra cseréli; az órarend adatai és a bélyege (made) változatlanok,
+    így a böngészőben mentett kézi módosítások megmaradnak. Erre azért van szükség, mert az órarendfájl a felületet is
+    magában hordja: frissítés után a korábban készült fájl a régi felülettel nyílna meg.
+    Visszaad: True, ha cserélt; False, ha a fájl már a mostani felülettel készült, vagy nem órarendfájl.
+    Az előző állapot a fájl mellett marad orarend-bongeszo.elozo-felulet.html néven."""
+    with open(html, encoding='utf-8') as f: regi = f.read()
+    with open(template, encoding='utf-8') as f: t = f.read()
+    m = ADAT.search(regi)
+    if not m or '/*DATA*/' not in t: return False
+    try: D = json.loads(m.group(2))
+    except ValueError: return False
+    if not isinstance(D, dict) or 'versions' not in D or 'dates' not in D: return False
+    jel, ver = lenyomat(t), verzio()
+    if D.get('tpl') == jel and D.get('ver', '') == ver: return False
+    D['tpl'] = jel; D['ver'] = ver
+    uj = t.replace('/*DATA*/', json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
+    mappa = os.path.dirname(os.path.abspath(html))
+    with open(os.path.join(mappa, 'orarend-bongeszo.elozo-felulet.html'), 'w', encoding='utf-8') as f: f.write(regi)
+    ideigl = html + '.uj'
+    with open(ideigl, 'w', encoding='utf-8') as f: f.write(uj)
+    os.replace(ideigl, html)
+    return True
 
 
 def build(sessions, megoldas, bea_occ, template, out, made, cfg=None):
     P = json.load(open(sessions, encoding='utf-8')); S = json.load(open(megoldas, encoding='utf-8'))
-    import os
     B = json.load(open(bea_occ, encoding='utf-8')) if bea_occ and os.path.exists(bea_occ) else dict(occ=[], name={}); cfg = cfg or {}
     DATES, SLOTS = P['dates'], P['slots']
     def conv(s):
@@ -37,13 +75,10 @@ def build(sessions, megoldas, bea_occ, template, out, made, cfg=None):
     names = dict(P['monoName'])
     for s in S: names.setdefault(s['mono'], s['teacher'])
     for s in bea: names.setdefault(s['o'], s['o'])
-    try:      # a program változata (a csomag VERZIO.txt fájlja): a felület a fejlécben és a Súgóban mutatja
-        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'VERZIO.txt'), encoding='utf-8') as f: ver = f.read().strip()
-    except OSError: ver = ''
-    D = dict(dates=DATES, slots=SLOTS, rooms=P['rooms'], site=P.get('site', {}), roomSite=P.get('roomSite', {}), size=P['size'], teachers=names, notes=P['notes'], versions=dict(opt=opt, bea=bea), made=made, ver=ver, minta=(P.get('keszlet') == 'minta'),
+    t = open(template, encoding='utf-8').read(); ver = verzio()
+    D = dict(dates=DATES, slots=SLOTS, rooms=P['rooms'], site=P.get('site', {}), roomSite=P.get('roomSite', {}), size=P['size'], teachers=names, notes=P['notes'], versions=dict(opt=opt, bea=bea), made=made, ver=ver, tpl=lenyomat(t), minta=(P.get('keszlet') == 'minta'),
              cons0=[c for c in cfg.get('constraints', []) if c.get('date') in DATES], pins0=[int(p['id']) for p in cfg.get('pins', [])])
     data = json.dumps(D, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
-    t = open(template, encoding='utf-8').read()
     if '/*DATA*/' not in t: raise SystemExit('A sablonban nincs /*DATA*/ helyőrző.')
     open(out, 'w', encoding='utf-8').write(t.replace('/*DATA*/', data))
     return len(opt), len(bea)
