@@ -1,7 +1,7 @@
-<!-- kezikonyv-verzio: v0.11.1 -->
+<!-- kezikonyv-verzio: v0.11.2 -->
 # Levelezős órarend – felhasználói kézikönyv
 
-A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.1 kiadás szerint.
+A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.2 kiadás szerint.
 
 ## Áttekintés
 
@@ -63,6 +63,8 @@ Kattints duplán a `frissit.bat` fájlra. A program megnézi, van-e újabb kiad�
 | Változatlan marad | a félév adatai és órarendje (`adatok`), a munkafüzet, a beállítások, az eredmények, a közzétételi csomagok, az igények |
 | Mentés készül | az előző programváltozatról az `elozo_verzio` mappába |
 | A végén megnyílik | a `MI_VALTOZOTT.txt` az újdonságokkal |
+
+A kész órarendfájl a felületet is magában hordja. Frissítés után ezért az `orarend.bat` a megnyitáskor a legutóbbi órarend felületét is a program új változatára cseréli; az órarend és a kézi módosítások változatlanok. Ha az órarend közben nyitva volt a böngészőben, töltsd újra a lapot (F5).
 
 Ha már a legfrissebb változat van a gépen, a program ezt kiírja, és semmihez sem nyúl. Az alapos futások végén egy sor jelzi, ha újabb kiadás jelent meg.
 
@@ -444,7 +446,8 @@ Valódi adatot tartalmazó fájlt ne tölts fel a GitHubra; hibajelentéshez e-m
 | Az indítófájl a telepítőhöz irányít | Hiányzik a futtatási környezet | Futtasd a program mappájában lévő `telepit.bat` fájlt. |
 | A Windows nem engedi futtatni a letöltött `.bat` fájlt | SmartScreen-figyelmeztetés | „További információ”, majd „Futtatás mindenképpen”. |
 | A `frissit.bat` nem éri el az internetet | Hálózati korlátozás | Tedd a kiadás zipjét a Letöltések mappába, és indítsd újra a `frissit.bat` fájlt. |
-| Nem tudod, melyik programváltozat fut | | A fejlécben a félév neve mellett és a Súgó tetején áll annak a változatnak a száma, amellyel az órarend készült. Nyitott `orarend.bat` mellett a Súgó a gépen telepített változatot is kiírja, ha eltér. Régebbi órarendfájlban a szám még nincs benne. |
+| Frissítés után is a régi felület látszik | A lap még a frissítés előttről van nyitva, vagy nem az `orarend.bat` nyitotta meg | Zárd be a lapot, és indítsd el az `orarend.bat` fájlt; az a megnyitáskor az órarend felületét is frissíti. |
+| Nem tudod, melyik programváltozat fut | | A fejlécben a félév neve mellett és a Súgó tetején áll a programváltozat száma. Ugyanez van a program mappájának `VERZIO.txt` fájljában. |
 | Halvány órák a rácsban | Aktív szűrő | „Szűrők törlése”. |
 | Nem lehet húzni az órát | A Szerkesztés nincs bekapcsolva | Kapcsold be a fejlécben. |
 | Üres a Terem nézet | Az eredeti változat van kiválasztva, abban nincs teremkiosztás | Válts az optimalizált javaslatra. |

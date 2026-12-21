@@ -203,6 +203,13 @@ def main():
               '  A részletek az OLVASSEL.txt fájlban vannak.')
         if not nem_nyit: mappa_megnyit()
         return 1
+    try:      # frissítés után a korábban készült órarendfájl még a régi felületet hordozza: megnyitás előtt a mostanira cseréljük
+        import build_html
+        if build_html.felulet_frissit(html, os.path.join(ROOT, 'adatok', 'template.html')):
+            print(f'Az órarend felülete a program mostani változatára frissült ({verzio() or "ismeretlen változat"}). Az órarend és a kézi módosítások változatlanok.\n'
+                  '  Ha az órarend már nyitva volt a böngészőben, töltsd újra a lapot (F5).\n')
+    except Exception as e:
+        print(f'Az órarend felületét nem sikerült frissíteni ({e}); a korábbi felülettel nyílik meg.\n')
     van = mar_fut()
     if van:
         print('Az indító már fut egy másik ablakban, az órarendet megnyitom a böngészőben.')

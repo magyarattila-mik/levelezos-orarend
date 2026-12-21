@@ -257,6 +257,25 @@ class Csomag(unittest.TestCase):
             if t[0] == 'tabla': self.assertEqual(len({len(r) for r in t[1]}), 1, t[1][0])
         self.assertEqual(kezikonyv.sorkozi('**a** `x\\y<z` & b'), '<b>a</b> <font color="%s">x\\<font size="1"> </font>y&lt;z</font> &amp; b' % kezikonyv.TURKIZ)
 
+    def test_5e_regi_orarendfajl_uj_feluletet_kap(self):
+        """Frissítés után a korábban készült órarendfájl a mostani felülettel nyílik meg; az adatai és a bélyege nem változnak."""
+        import build_html
+        sablon = os.path.join(self.pkg, 'adatok', 'template.html'); html = os.path.join(self.tmp, 'regi', 'orarend-bongeszo.html'); os.makedirs(os.path.dirname(html))
+        with open(sablon, encoding='utf-8') as f: t = f.read()
+        regi_adat = dict(dates=['2030-02-01', '2030-02-02'], slots=['08:00'], versions=dict(opt=[dict(c='X</script>1', d=0, t=0)], bea=[]), made='helyi-TESZT', size={'A 1': 5})      # régebbi kiadás fájlja: jelzés nélkül
+        regi = t.replace('<title>', '<title>REGI-FELULET ', 1).replace('/*DATA*/', json.dumps(regi_adat, ensure_ascii=False).replace('</', '<\\/'))
+        D = dict(tpl=build_html.lenyomat(t))
+        with open(html, 'w', encoding='utf-8') as f: f.write(regi)
+        self.assertTrue(build_html.felulet_frissit(html, sablon))
+        with open(html, encoding='utf-8') as f: uj = f.read()
+        U = json.loads(build_html.ADAT.search(uj).group(2))
+        self.assertNotIn('REGI-FELULET', uj); self.assertEqual(U.pop('tpl'), D['tpl']); U.pop('ver'); self.assertEqual(U, regi_adat)
+        self.assertEqual(bajt(os.path.dirname(html), 'orarend-bongeszo.elozo-felulet.html').decode('utf-8'), regi)
+        self.assertFalse(build_html.felulet_frissit(html, sablon), 'másodszor már nincs mit cserélni')
+        nem = os.path.join(self.tmp, 'regi', 'mas.html')
+        with open(nem, 'w', encoding='utf-8') as f: f.write('<html>nem órarend</html>')
+        self.assertFalse(build_html.felulet_frissit(nem, sablon)); self.assertEqual(bajt(nem), b'<html>nem \xc3\xb3rarend</html>')
+
     def test_8_nincs_betoltott_felev(self):
         """Frissen kibontott csomagban (nincs adatok/sessions.json) a futtatás érthető üzenettel áll meg, és semmit sem hoz létre az adatok mappában."""
         import zipfile
