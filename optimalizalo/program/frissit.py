@@ -26,9 +26,16 @@ GYOKER = 'helyi_optimalizalo/'
 EGYEDI = ('OLVASSEL.txt', 'KEZIKONYV.pdf', 'MI_VALTOZOTT.txt', 'VERZIO.txt', 'adatok/template.html')
 
 
+SAJAT = re.compile(r'^(felev_adatok\.xlsx|hibanaplo\.txt|.*\.json)$', re.I)      # a csomag gyökerében ami a felhasználóé: ezt a frissítés soha nem írja felül
+
+
 def cserelendo(nev):
-    """A zip egy bejegyzése a csomaghoz képest relatív útvonallal: lecserélhető-e?"""
-    return nev.startswith('program/') or nev.startswith('minta/') or (nev.endswith('.bat') and '/' not in nev) or nev in EGYEDI
+    """A zip egy bejegyzése a csomaghoz képest relatív útvonallal: lecserélhető-e?
+    A csomag gyökerében lévő minden programfájl az (indítók, leírások, kézikönyv), így egy később megjelenő új fájl
+    is megérkezik a frissítéssel. (A v0.10.0-ig a lista rögzített volt, ezért az akkor futó frissítő a v0.11.0
+    KEZIKONYV.pdf fájlját még nem tette a helyére.)"""
+    if '/' not in nev: return bool(nev) and not SAJAT.match(nev)
+    return nev.startswith('program/') or nev.startswith('minta/') or nev in EGYEDI
 
 
 def verzio(mappa):

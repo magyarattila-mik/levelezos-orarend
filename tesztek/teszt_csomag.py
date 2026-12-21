@@ -242,6 +242,8 @@ class Csomag(unittest.TestCase):
         self.assertGreater(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages'), 10, 'a kézikönyv gyanúsan rövid')
         with zipfile.ZipFile(os.path.join(self.tmp, 'helyi_optimalizalo.zip')) as z: self.assertIn('helyi_optimalizalo/KEZIKONYV.pdf', z.namelist())
         self.assertTrue(frissit.cserelendo('KEZIKONYV.pdf'))
+        for n in ('UJ_LEIRAS.pdf', 'orarend.bat', 'program/x.py', 'minta/a.json', 'adatok/template.html'): self.assertTrue(frissit.cserelendo(n), n)      # a gyökér új fájlja is megérkezik
+        for n in ('felev_adatok.xlsx', 'hibanaplo.txt', 'orarend-beallitasok.json', 'adatok/sessions.json', 'beallitasok/kozzetetel.json', 'eredmeny/2030-01-01_1000/sol.json', ''): self.assertFalse(frissit.cserelendo(n), n)
         sys.path.insert(0, os.path.join(REPO, 'eszkozok'))
         import kezikonyv
         with open(kezikonyv.FORRAS, encoding='utf-8') as f: tombok = list(kezikonyv.tombok(f.read()))
