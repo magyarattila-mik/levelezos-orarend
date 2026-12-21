@@ -48,6 +48,7 @@ def main():
         with open(lista, encoding='utf-8') as f: szoveg = f.read()
         with open(os.path.join(pkg, 'MI_VALTOZOTT.txt'), 'w', encoding='utf-8-sig', newline='\r\n') as f: f.write(szoveg)
     shutil.copyfile(os.path.join(REPO, 'bongeszo', 'template.html'), os.path.join(pkg, 'adatok', 'template.html'))
+    import kezikonyv; kezikonyv.keszit(os.path.join(pkg, 'KEZIKONYV.pdf'), '' if a.verzio == 'fejlesztői' else a.verzio)      # a felhasználói kézikönyv (forrás: kezikonyv/KEZIKONYV.md)
     ses = os.path.join(minta, 'sessions.json')
     subprocess.run([sys.executable, os.path.join(REPO, 'minta', 'general.py'), ses], check=True)
     subprocess.run([sys.executable, os.path.join(pkg, 'program', 'felev.py'), 'sablon', ses, os.path.join(minta, 'felev_adatok_minta.xlsx')], check=True)

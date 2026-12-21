@@ -30,6 +30,7 @@ Három védelem van:
 | `optimalizalo/program/indito.py`, `orarend.bat` | Indító: megnyitja a legutóbbi órarendet, és csak erről a gépről elérhető kiszolgálót futtat (127.0.0.1, véletlen kapu, véletlen kulcs), amelyen át a felület Beállítások nézete elindítja a `run.py`-t (teljes optimalizálás, alapos újratervezés), lekérdezi az állását és megnyitja az eredményt. A felületen az `IND` objektum és az `ind*` függvények a párja. Az asztali parancsikon ikonja: `program/orarend.ico` (ugyanaz a rajz, mint a felület lapikonja). |
 | `optimalizalo/program/hiba.py` | Közös hibakezelés a parancssori programokhoz (`hiba.futtat(main)`): nyitott fájlnál érthető üzenet, váratlan hibánál a részletek a csomag `hibanaplo.txt` fájljába kerülnek. |
 | `optimalizalo/*.bat`, `OLVASSEL.txt` | Windowsos indítófájlok és a felhasználói leírás. |
+| `kezikonyv/KEZIKONYV.md`, `kezikonyv/abrak/` | A felhasználói kézikönyv forrása (képernyőképek a kitalált mintáról). A csomagoló ebből készíti a csomag `KEZIKONYV.pdf` fájlját (`eszkozok/kezikonyv.py`). |
 | `minta/general.py` | A kitalált minta-adatkészlet előállítója (determinisztikus). |
 | `eszkozok/csomag.py` | A letölthető csomag összeállítása: `dist/helyi_optimalizalo.zip` és `dist/orarend-bongeszo-minta.html`. |
 | `eszkozok/adatvedelem.py` | Ellenőrzi, hogy nincs adatfájl a repóban. |

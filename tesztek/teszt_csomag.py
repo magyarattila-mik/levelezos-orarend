@@ -233,6 +233,23 @@ class Csomag(unittest.TestCase):
         build_html.build(vs, os.path.join(mf[-1], 'megoldas.json'), None, os.path.join(self.adat, 'template.html'), vh, 'helyi-teszt')
         with open(vh, encoding='utf-8') as f: self.assertIn('"minta":false', f.read())
 
+    def test_5d_kezikonyv_a_csomagban(self):
+        """A felhasználói kézikönyv PDF-ként benne van a csomagban és a zipben, és a frissítés lecseréli."""
+        import zipfile
+        import frissit
+        pdf = bajt(self.pkg, 'KEZIKONYV.pdf')
+        self.assertTrue(pdf.startswith(b'%PDF'), 'a KEZIKONYV.pdf nem PDF')
+        self.assertGreater(pdf.count(b'/Type /Page') - pdf.count(b'/Type /Pages'), 10, 'a kézikönyv gyanúsan rövid')
+        with zipfile.ZipFile(os.path.join(self.tmp, 'helyi_optimalizalo.zip')) as z: self.assertIn('helyi_optimalizalo/KEZIKONYV.pdf', z.namelist())
+        self.assertTrue(frissit.cserelendo('KEZIKONYV.pdf'))
+        sys.path.insert(0, os.path.join(REPO, 'eszkozok'))
+        import kezikonyv
+        with open(kezikonyv.FORRAS, encoding='utf-8') as f: tombok = list(kezikonyv.tombok(f.read()))
+        for t in tombok:      # minden hivatkozott kép megvan, és a táblázatok sorai egyforma hosszúak
+            if t[0] == 'kep': self.assertTrue(os.path.exists(os.path.join(os.path.dirname(kezikonyv.FORRAS), t[2])), t[2])
+            if t[0] == 'tabla': self.assertEqual(len({len(r) for r in t[1]}), 1, t[1][0])
+        self.assertEqual(kezikonyv.sorkozi('**a** `x\\y<z` & b'), '<b>a</b> <font color="%s">x\\<font size="1"> </font>y&lt;z</font> &amp; b' % kezikonyv.TURKIZ)
+
     def test_8_nincs_betoltott_felev(self):
         """Frissen kibontott csomagban (nincs adatok/sessions.json) a futtatás érthető üzenettel áll meg, és semmit sem hoz létre az adatok mappában."""
         import zipfile

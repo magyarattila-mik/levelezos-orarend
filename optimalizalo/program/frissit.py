@@ -3,7 +3,7 @@
   frissit.py                                   megnézi a GitHubon a legújabb kiadást, és ha újabb, letölti és telepíti
   frissit.py helyi_optimalizalo-vX.Y.Z.zip     egy megadott kiadási csomagot telepít (a frissit.bat fájlra húzva is megadható)
 
-Lecseréli:        program\\, minta\\ (kitalált adatok), a .bat indítók, OLVASSEL.txt, MI_VALTOZOTT.txt, VERZIO.txt, adatok\\template.html
+Lecseréli:        program\\, minta\\ (kitalált adatok), a .bat indítók, OLVASSEL.txt, KEZIKONYV.pdf, MI_VALTOZOTT.txt, VERZIO.txt, adatok\\template.html
 Érintetlen marad: az adatok mappa minden más fájlja (a félév adatai és órarendje), a felev_adatok.xlsx,
                   a beallitasok, az eredmeny, a kozzetetel és az igenyek mappa.
 A lecserélt fájlok előző változata az elozo_verzio\\<időbélyeg> mappába kerül, onnan visszamásolható.
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 REPO = 'magyarattila-mik/levelezos-orarend'
 API = os.environ.get('ORAREND_FRISSITES_API', 'https://api.github.com').rstrip('/')    # a tesztek írják át
 GYOKER = 'helyi_optimalizalo/'
-EGYEDI = ('OLVASSEL.txt', 'MI_VALTOZOTT.txt', 'VERZIO.txt', 'adatok/template.html')
+EGYEDI = ('OLVASSEL.txt', 'KEZIKONYV.pdf', 'MI_VALTOZOTT.txt', 'VERZIO.txt', 'adatok/template.html')
 
 
 def cserelendo(nev):
