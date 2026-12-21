@@ -7,6 +7,9 @@ a kezikonyv/KEZIKONYV.md és a kezikonyv/abrak mappa képei (kitalált minta-ada
 
 A forrás a Markdown szűk részhalmazát használja: #, ##, ### címsor, bekezdés, számozott és felsorolásjeles lista,
 | táblázat |, ![kép](abrak/fájl.jpg), valamint sorközi **félkövér**, `kód` és [hivatkozás](https://...).
+
+A forrás első sora megmondja, melyik kiadáshoz igazították utoljára: <!-- kezikonyv-verzio: vX.Y.Z -->. Kiadási csomag
+(--verzio vX.Y.Z) csak akkor készül el, ha ez egyezik a kiadás számával: így a kézikönyv minden kiadással frissül.
 """
 import argparse, os, re, sys
 from xml.sax.saxutils import escape
@@ -80,6 +83,22 @@ def tombok(szoveg):
             yield ('p', s.strip()); i += 1
 
 
+def forras_verzio(forras=FORRAS):
+    """A kézikönyv első sorában álló jelzés (<!-- kezikonyv-verzio: vX.Y.Z -->): melyik kiadáshoz igazították utoljára."""
+    with open(forras, encoding='utf-8') as f: m = re.match(r'\s*<!--\s*kezikonyv-verzio:\s*(\S+)\s*-->', f.read(300))
+    return m.group(1) if m else ''
+
+
+def ellenoriz_verzio(verzio, forras=FORRAS):
+    """Kiadáskor megáll, ha a kézikönyvet nem igazították az új kiadáshoz. Fejlesztői csomagnál (nem vX.Y.Z) nem ellenőriz."""
+    if not re.fullmatch(r'v\d+(\.\d+)*', verzio or ''): return
+    jel = forras_verzio(forras)
+    if jel != verzio:
+        raise SystemExit(f'A kézikönyv a(z) {jel or "ismeretlen"} kiadáshoz készült, a csomag viszont {verzio}.\n'
+                         'Nézd át a kezikonyv/KEZIKONYV.md szövegét (új funkciók, átnevezett gombok, képernyőképek), '
+                         f'majd írd át az első sorát erre: <!-- kezikonyv-verzio: {verzio} -->')
+
+
 def keszit(ki, verzio='', forras=FORRAS):
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_LEFT
@@ -89,8 +108,8 @@ def keszit(ki, verzio='', forras=FORRAS):
     from reportlab.lib.utils import ImageReader
     from reportlab.platypus import BaseDocTemplate, Frame, Image, ListFlowable, ListItem, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle
     from reportlab.platypus.tableofcontents import TableOfContents
-    betuk()
-    with open(forras, encoding='utf-8') as f: szoveg = f.read()
+    ellenoriz_verzio(verzio, forras); betuk()
+    with open(forras, encoding='utf-8') as f: szoveg = re.sub(r'<!--.*?-->', '', f.read(), flags=re.S)
     mappa = os.path.dirname(os.path.abspath(forras))
     szeles = A4[0] - 36 * mm
 

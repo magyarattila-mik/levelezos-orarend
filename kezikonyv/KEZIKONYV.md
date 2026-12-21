@@ -1,6 +1,7 @@
+<!-- kezikonyv-verzio: v0.11.1 -->
 # Levelezős órarend – felhasználói kézikönyv
 
-A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.10.0 kiadás óta érvényes működés szerint.
+A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.1 kiadás szerint.
 
 ## Áttekintés
 
@@ -30,7 +31,7 @@ Az órarend mindig a saját gépeden marad. A program a GitHubról csak a friss�
 | A böngésző **Súgó** nézete | A felület leírása, a négy indítógomb, az optimalizáló működése, gyakori kérdések |
 | `OLVASSEL.txt` a program mappájában | Az indítófájlok és a mappák részletes leírása |
 | `MI_VALTOZOTT.txt` | Az aktuális kiadás újdonságai és a kipróbálandó lépések; frissítés után magától megnyílik |
-| `VERZIO.txt` | A telepített változat száma |
+| `VERZIO.txt` | A telepített változat száma. Ugyanez látszik a böngészőben a fejlécben és a Súgó tetején. |
 
 ## Telepítés, indítás, frissítés
 
@@ -160,7 +161,7 @@ Az órarend-böngésző az a lap, amely az `orarend.bat` indításakor megnyíli
 
 | Rész | Hol van | Mire való |
 | --- | --- | --- |
-| Fejléc | Felül | A félév neve, a **Szerkesztés** kapcsoló és az **Új ablak** gomb. Ha az órarendhez tartozik eredeti (kézi) változat is, itt válthatsz a kettő között. |
+| Fejléc | Felül | A félév neve, mellette a programváltozat száma, a **Szerkesztés** kapcsoló és az **Új ablak** gomb. Ha az órarendhez tartozik eredeti (kézi) változat is, itt válthatsz a kettő között. |
 | Menü | A fejléc alatt | Tizenkét nézet három csoportban, elválasztóval, a végén a Súgó. |
 | Szerkesztősáv | A menü alatt, ha a Szerkesztés be van kapcsolva | A fő mutatók (kemény ütközés, évfolyam-nap, lyukasóra), Visszavonás, mentés és betöltés, Közzétételi csomag. |
 | Bal oldali sáv | Balra | Az évfolyamok, oktatók vagy termek listája, alatta a Szűrők. |
@@ -229,7 +230,7 @@ Bármelyik órára kattintva jobbra megnyílik a részletpanel: időpont, oktat�
 
 ### Több ablak, több monitor
 
-Az **Új ablak** gomb második ablakot nyit, amely áthúzható a másik monitorra. A két ablakban más-más nézet lehet, és összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik, és az egyikben kiválasztott órára a másik is odaugrik. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.
+Az **Új ablak** gomb második ablakot nyit, amely áthúzható a másik monitorra. A két ablakban más-más nézet lehet, és összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik. Egy óra részletei csak abban az ablakban nyílnak meg, ahol rákattintottál; a többi ablak nézete közben nem változik. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.
 
 ### Ellenőrzés
 
@@ -443,6 +444,7 @@ Valódi adatot tartalmazó fájlt ne tölts fel a GitHubra; hibajelentéshez e-m
 | Az indítófájl a telepítőhöz irányít | Hiányzik a futtatási környezet | Futtasd a program mappájában lévő `telepit.bat` fájlt. |
 | A Windows nem engedi futtatni a letöltött `.bat` fájlt | SmartScreen-figyelmeztetés | „További információ”, majd „Futtatás mindenképpen”. |
 | A `frissit.bat` nem éri el az internetet | Hálózati korlátozás | Tedd a kiadás zipjét a Letöltések mappába, és indítsd újra a `frissit.bat` fájlt. |
+| Nem tudod, melyik programváltozat fut | | A fejlécben a félév neve mellett és a Súgó tetején áll annak a változatnak a száma, amellyel az órarend készült. Nyitott `orarend.bat` mellett a Súgó a gépen telepített változatot is kiírja, ha eltér. Régebbi órarendfájlban a szám még nincs benne. |
 | Halvány órák a rácsban | Aktív szűrő | „Szűrők törlése”. |
 | Nem lehet húzni az órát | A Szerkesztés nincs bekapcsolva | Kapcsold be a fejlécben. |
 | Üres a Terem nézet | Az eredeti változat van kiválasztva, abban nincs teremkiosztás | Válts az optimalizált javaslatra. |
