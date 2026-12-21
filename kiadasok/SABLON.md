@@ -7,6 +7,7 @@ Az adataidhoz a frissítés nem nyúl. A zipet ne bontsd ki a meglévő mappádr
 
 Mi változott
 ------------
+<<Minden kiadásnál a kézikönyv is frissül: igazítsd a kezikonyv/KEZIKONYV.md szövegét a változásokhoz, és írd át az első sorát (kezikonyv-verzio) a kiadás számára. Enélkül a Kiadás folyamat megáll.>>
 <<Egy-egy mondat változásonként, a felhasználó szemével: mit lát vagy mit tud mostantól másképp. Belső átalakítás ne kerüljön ide.>>
 1. <<...>>
 

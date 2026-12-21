@@ -247,6 +247,11 @@ class Csomag(unittest.TestCase):
         sys.path.insert(0, os.path.join(REPO, 'eszkozok'))
         import kezikonyv
         with open(kezikonyv.FORRAS, encoding='utf-8') as f: tombok = list(kezikonyv.tombok(f.read()))
+        jel = kezikonyv.forras_verzio(); self.assertRegex(jel, r'^v\d+\.\d+\.\d+$', 'a kézikönyv első sorából hiányzik a kezikonyv-verzio jelzés')
+        kezikonyv.ellenoriz_verzio(jel); kezikonyv.ellenoriz_verzio('fejlesztői')
+        with self.assertRaises(SystemExit) as hiba: kezikonyv.ellenoriz_verzio('v99.0.0')      # kiadás nem készülhet el régi kézikönyvvel
+        self.assertIn('kezikonyv-verzio: v99.0.0', str(hiba.exception))
+        self.assertTrue(os.path.exists(os.path.join(REPO, 'kiadasok', jel + '.md')), 'a kézikönyv olyan kiadásra hivatkozik, amelynek nincs tesztlistája')
         for t in tombok:      # minden hivatkozott kép megvan, és a táblázatok sorai egyforma hosszúak
             if t[0] == 'kep': self.assertTrue(os.path.exists(os.path.join(os.path.dirname(kezikonyv.FORRAS), t[2])), t[2])
             if t[0] == 'tabla': self.assertEqual(len({len(r) for r in t[1]}), 1, t[1][0])
