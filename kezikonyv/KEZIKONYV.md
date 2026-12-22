@@ -108,7 +108,7 @@ Minden lapon az első sor melletti megjegyzés leírja a formátumot.
 | Évfolyamok | Évfolyam, Létszám, Telephely, Napszabály, Szakfelelős, Szaktájékoztató | Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa. Napszabály: „kötelező: szombat” (MSc), „csak péntek” (tanárképzés), egyébként nincs. |
 | Termek | Terem, Férőhely, Típus, Telephely | Típus: előadó, gépterem vagy speciális. Összenyitható terem külön sorban, + jellel (`A227+A228`), az együttes férőhellyel; a részei is maradjanak külön sorban. |
 | Oktatók | Monogram, Név, Nem ér rá | A tiltott napok `ÉÉÉÉ-HH-NN` alakban, vesszővel elválasztva. |
-| Tárgyak | Kód, Tárgy, Rövid név, Oktató, Évfolyamok, Órabontás, Forma, Terem, Napigény, Rögzített napok, Legkorábbi kezdés, további tájékoztató oszlopok | Egy sor egy tárgy egy oktatóval. |
+| Tárgyak | Kód, Tárgy, Rövid név, Oktató, Évfolyamok, Órabontás, Forma, Terem, Napigény, Rögzített napok, Legkorábbi kezdés, további tájékoztató oszlopok, Létszámkeret | Egy sor egy tárgy egy oktatóval. Létszámkeret (nem kötelező): a meghirdetett kurzus maximális létszáma; ha kisebb az évfolyamok együttes létszámánál, a teremválasztás és a férőhely-ellenőrzés ezzel számol. |
 
 A Tárgyak lap legfontosabb oszlopai:
 

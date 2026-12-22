@@ -94,6 +94,8 @@ Közzététel egy lépésben
        Oktatók     monogram, név, tiltott napok
        Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
                    forma, terem, napigény, rögzített napok
+                   létszámkeret (nem kötelező): a meghirdetett kurzus maximális létszáma; ha kisebb az évfolyamok
+                   együttes létszámánál, a teremválasztás és a férőhely-ellenőrzés ezzel számol
      Az első sorok melletti megjegyzés minden lapon leírja a formátumot.
   2. Indítsd el a betolt.bat fájlt. Hibánál felsorolja, mit kell javítani, és semmit sem változtat.
      Ha minden rendben, megerősítés után a régi adatkészlet és órarend az adatok\archiv mappába kerül,

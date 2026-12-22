@@ -26,7 +26,7 @@ HEAD = {
     'Termek': [('Terem', 12), ('Férőhely', 10), ('Típus', 12), ('Telephely', 14)],
     'Oktatók': [('Monogram', 12), ('Név', 34), ('Nem ér rá (dátumok)', 60)],
     'Tárgyak': [('Kód', 16), ('Tárgy', 44), ('Rövid név', 14), ('Oktató (monogram)', 12), ('Évfolyamok', 46), ('Órabontás', 18), ('Forma', 12),
-                ('Terem', 12), ('Napigény', 12), ('Rögzített napok', 34), ('Legkorábbi kezdés', 16), ('Együtt oktatás', 16), ('Megjegyzés', 40), ('Indoklás (csak személyes)', 40)],
+                ('Terem', 12), ('Napigény', 12), ('Rögzített napok', 34), ('Legkorábbi kezdés', 16), ('Együtt oktatás', 16), ('Megjegyzés', 40), ('Indoklás (csak személyes)', 40), ('Létszámkeret', 12)],
 }
 HELP = {
     'Naptár': 'A tanítási napok időrendben, hétvégénként egy péntek és az utána következő szombat. A kieső hétvégéket hagyd ki.',
@@ -42,7 +42,9 @@ HELP = {
     'Tárgyak': 'Egy sor = egy tárgy egy oktatóval. Évfolyamok: "MI BSc 2:K; PI BSc 2:KV" (K kötelező, KV választható). Órabontás: "6+6+4ZH". '
                'Forma: mindegy / személyes / online. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
                'Rögzített napok és legkorábbi kezdés: alkalmanként, pontosvesszővel (üresen hagyható), például "2027-02-19; ; 2027-04-09". '
-               'Együtt oktatás (a másik oktató monogramja), Megjegyzés, Indoklás: tájékoztató adatok az oktatói igénybekérésből, az órarendet nem befolyásolják.',
+               'Együtt oktatás (a másik oktató monogramja), Megjegyzés, Indoklás: tájékoztató adatok az oktatói igénybekérésből, az órarendet nem befolyásolják. '
+               'Létszámkeret: a meghirdetett kurzus maximális létszáma (üresen hagyható). Ha kisebb, mint az évfolyamok együttes létszáma, '
+               'a teremválasztás és a férőhely-ellenőrzés ezzel számol az évfolyamlétszámból becsült érték helyett.',
 }
 
 
@@ -81,11 +83,18 @@ def sablon(src, dst):
                     '+'.join(f"{s['len']}{'ZH' if s['zh'] else ''}" for s in v), {None: 'mindegy', 1: 'személyes', 0: 'online'}[mode], terem, f['daypref'] or 'bármelyik',
                     '; '.join(s['fix'] or '' for s in v) if any(s['fix'] for s in v) else '',
                     '; '.join(SLOTS[s['ws']] if s['ws'] is not None else '' for s in v) if any(s['ws'] is not None for s in v) else '',
-                    f.get('co', ''), f.get('note', ''), f.get('why', '')])
+                    f.get('co', ''), f.get('note', ''), f.get('why', ''), f.get('keret') or ''])
     ws = sheet('Tárgyak', out)
     for col, lst in (('G', 'mindegy,személyes,online'), ('I', 'bármelyik,péntek,szombat')):
         dv = DataValidation(type='list', formula1=f'"{lst}"', allow_blank=True); ws.add_data_validation(dv); dv.add(f'{col}2:{col}1000')
     wb.save(dst); print(f'Kiírva: {dst} ({len(out)} tárgysor, {len(S)} alkalom)')
+
+
+def letszam(becsult, teljes, keret):
+    """Egy tárgy létszáma a teremhez. becsult: az évfolyamokból (kötelező: mind, választható: a fele); teljes: az évfolyamok együtt;
+    keret: a meghirdetett kurzus maximális létszáma. A keret csak akkor mond valamit, ha kisebb a teljes létszámnál
+    (a „korlátlan” 999 nem adat): ilyenkor a keretnyi hallgatónak kell hely, akkor is, ha a becslés kisebb volt."""
+    return keret if keret and keret < teljes else becsult
 
 
 def _txt(v):
@@ -181,7 +190,7 @@ def beolvas(path):
     S, notes, elter = [], [], []
     rn = {r[0]: r for r in rooms}; mx = {(st, t): max([r[1] for r in rooms if r[2] == t and rsite[r[0]] == st] or [0]) for t in 'LP' for st in SITES}
     for ri, (i, r) in enumerate(rows('Tárgyak')):
-        code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t, co, note, why = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
+        code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t, co, note, why, keret_t = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
         if not code or not name: err.append(f'{w}: kód és név is kell.'); continue
         if mono not in tea: err.append(f'{w}: ismeretlen oktató: „{mono}” (vedd fel az Oktatók lapra).'); continue
         cohs, typ = [], {}; hibas_evf = False
@@ -233,7 +242,11 @@ def beolvas(path):
         if len(blocks) > len(dates): err.append(f'{w}: több alkalom, mint tanítási nap.')
         for f in fx:
             if f in tea[mono]['busy']: err.append(f'{w}: a rögzített nap ({f}) az oktató tiltott napja.')
-        sz = sum(size[c] if typ[c] == 'K' else math.ceil(size[c] / 2) for c in cohs)
+        sz = sum(size[c] if typ[c] == 'K' else math.ceil(size[c] / 2) for c in cohs); keret = None
+        if keret_t:
+            try: keret = int(float(keret_t)); assert keret > 0
+            except Exception: err.append(f'{w}: a létszámkeret pozitív egész szám lehet („{keret_t}”), vagy maradjon üresen.'); continue
+            sz = letszam(sz, sum(size[c] for c in cohs), keret)
         cap = rn[need[2:]][1] if need.startswith('S:') else mx[st, need]
         if not cap:
             if mode == 0 and not any(z for _, z in blocks): cap = sz        # tisztán online tárgyhoz nem kell terem
@@ -243,7 +256,7 @@ def beolvas(path):
             elif mode != 0: notes.append(['létszám > terem', name, tea[mono]['name'], f'{sz} fő > {cap}: személyes alkalomnál csoportbontás kell'])
         for k, (L, zh) in enumerate(blocks):
             S.append(dict(id=len(S), row=ri, k=k, code=code, name=name, short=short or name[:8].upper(), teacher=tea[mono]['name'], mono=mono, cohs=cohs, typ=typ, len=L, zh=zh,
-                          fix=fix[k], ws=ws[k], mode=(1 if zh else mode), need=need, size=sz, reqroom=req, daypref=day, busy=tea[mono]['busy'], site=st, co=co, note=note, why=why))
+                          fix=fix[k], ws=ws[k], mode=(1 if zh else mode), need=need, size=sz, reqroom=req, daypref=day, busy=tea[mono]['busy'], site=st, co=co, note=note, why=why, keret=keret))
     # szaktájékoztató: az Évfolyamok lapon megjelölt évfolyamoknak 1 tanóra a szakfelelőssel, az első hétvégén
     nrow = max([s['row'] for s in S] or [-1]) + 1
     for c, le in sorted(lead.items()):
