@@ -11,6 +11,8 @@ def main():
     d = ki[-1]; nevek = os.listdir(d); xl = [n for n in nevek if n.endswith('.xlsx')]; pdf = glob.glob(os.path.join(d, 'pdf', '*.pdf'))
     for kell in ('oktatok_orarendje.xlsx', 'neptun_rogzites.xlsx', 'OSSZEFOGLALO.txt'):
         if kell not in nevek: sys.exit(f'HIBA: hiányzik a csomagból: {kell}')
+    hallg = glob.glob(os.path.join(d, "hallgatoi", "*.html"))
+    if len(hallg) != len(xl) - 2 or any(os.path.getsize(p) < 20000 for p in hallg): sys.exit(f"HIBA: {len(xl) - 2} hallgatói HTML helyett {len(hallg)} készült, vagy üres.")
     if len(xl) < 4: sys.exit(f'HIBA: kevés Excel-fájl készült: {xl}')
     if len(pdf) != len(xl) - 1: sys.exit(f'HIBA: {len(xl) - 1} PDF helyett {len(pdf)} készült (reportlab vagy betűkészlet hiányzik?).')
     if any(os.path.getsize(p) < 2000 for p in pdf): sys.exit('HIBA: üres PDF készült.')

@@ -66,6 +66,11 @@ Közzététel egy lépésben
        neptun_rogzites.xlsx        kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez,
                                    "Rögzítve" oszloppal a kipipáláshoz, és kurzusonkénti összesítő
        pdf\                        ugyanezek PDF-ben (fekvő A4, laponként egy oldal), a kari oldalra feltölthetően
+       hallgatoi\<KÉPZÉS>_<félév>.html   hallgatóknak szóló órarend képzésenként, egy-egy önálló fájlban (telefonon is jól
+                                   olvasható): alkalmak időrendben, naptár, féléves áttekintő és tárgylista; minden
+                                   alkalomnál tárgynév és kód, oktató, kötelező / kötelezően választható, online /
+                                   személyes és a terem. Az elmúlt alkalmak halványan látszanak. A kari oldalra
+                                   feltölthető, vagy e-mailben elküldhető; megnyitni dupla kattintással lehet.
        OSSZEFOGLALO.txt            mi készült, miből, és a figyelmeztetések (átfedés, terem nélküli óra, létszám > terem)
   Miből dolgozik? A legfrissebből az alábbiak közül, és ki is írja, melyikből:
        - a böngészőben a "Közzétételi csomag" gombbal mentett orarend-kozzetetel.json (a kézi módosításokkal együtt;
@@ -94,6 +99,9 @@ Közzététel egy lépésben
        Oktatók     monogram, név, tiltott napok
        Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
                    forma, terem, napigény, rögzített napok
+                   időpont nélküli (e-learning) tárgy: a Forma oszlopba "e-learning", az Órabontásba az összes
+                   óraszám (például 18); órarendi alkalmat nem kap, de a közzétett órarendek tárgylistájában
+                   szerepel, az oktatói igénybekérő űrlapon nem
      Az első sorok melletti megjegyzés minden lapon leírja a formátumot.
   2. Indítsd el a betolt.bat fájlt. Hibánál felsorolja, mit kell javítani, és semmit sem változtat.
      Ha minden rendben, megerősítés után a régi adatkészlet és órarend az adatok\archiv mappába kerül,

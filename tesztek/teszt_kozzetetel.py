@@ -73,7 +73,8 @@ class KisOrarend(unittest.TestCase):
         self.assertEqual(B['felev'], '2029/30-2'); self.assertEqual(sorted(B['kepzesek']), ['Minta BSc', 'Tanár']); self.assertIn('2030-02-15', B['het_megjegyzes'])
 
     def test_fajlok(self):
-        self.assertEqual([f for f in self.r['fajlok'] if not f.startswith('pdf/')], ['Minta_BSc_2029_30_2.xlsx', 'Tanar_2029_30_2.xlsx', 'oktatok_orarendje.xlsx', 'neptun_rogzites.xlsx'])
+        self.assertEqual([f for f in self.r['fajlok'] if not f.startswith('pdf/')], ['Minta_BSc_2029_30_2.xlsx', 'Tanar_2029_30_2.xlsx', 'oktatok_orarendje.xlsx', 'neptun_rogzites.xlsx',
+                                                                             'hallgatoi/Minta_BSc_2029_30_2.html', 'hallgatoi/Tanar_2029_30_2.html'])
         self.assertTrue(os.path.exists(os.path.join(self.tmp, 'ki', 'OSSZEFOGLALO.txt')))
 
     def test_racs_forma_es_kieso_hetvege(self):

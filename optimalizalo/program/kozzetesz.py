@@ -1,4 +1,4 @@
-"""Közzétételi csomag egy lépésben: képzésenkénti Excel és PDF, oktatói órarend, Neptun-rögzítési lista.
+"""Közzétételi csomag egy lépésben: képzésenkénti Excel, PDF és hallgatói HTML-órarend, oktatói órarend, Neptun-rögzítési lista.
 
   kozzetesz.py [--forras fájl_vagy_mappa] [--ki mappa] [--minta] [--nem-nyit]
 
@@ -12,6 +12,8 @@ Kimenet: kozzetetel\\<időbélyeg>\\
   oktatok_orarendje.xlsx      oktatónként egy lap
   neptun_rogzites.xlsx        kurzusonként az alkalmak (dátum, időpont, terem), a Neptunba kézzel rögzítéshez
   pdf\\                        ugyanezek PDF-ben, fekvő A4, laponként egy oldal (a reportlab csomag kell hozzá)
+  hallgatoi\\<KÉPZÉS>_<félév>.html   hallgatóknak szóló, telefonon is jól olvasható órarend képzésenként, egy önálló fájlban:
+                              alkalmak időrendben, naptár, féléves áttekintő, tárgylista (az időpont nélküli tárgyakkal)
   OSSZEFOGLALO.txt            mi készült, miből, és mire kell figyelni (figyelmeztetések)
 
 A feliratok (félév, a képzések teljes neve, a hetek megjegyzései, teremkódok) a beallitasok\\kozzetetel.json fájlban
@@ -184,6 +186,8 @@ def osszeallit(P, S, B):
             tea = list(dict.fromkeys(x['teacher'] for x in v)); ora = [str(sum(x['len'] for x in v if x['teacher'] == t)) for t in tea]
             termek = sorted({tk(x['room']) for x in v if x['m'] and x['room']})
             lista.append(dict(szin=col[sh], ertek=[sh, v[0]['name'], '' if taj(v[0]) else code, '\n'.join(tea), ' + '.join(ora), ', '.join((['online'] if any(not x['m'] for x in v) else []) + termek)]))
+        for e in P.get('idopont_nelkul', []):
+            if c in e['cohs']: lista.append(dict(szin='FFFFFF', ertek=[e['short'], e['name'], e['code'], e['teacher'], str(e['hours'] or ''), e.get('form', 'e-learning')]))
         label = lambda s: f"{s['short']} [{s['mono']}]" + (' – ZH' if s['zh'] else '') + (f"\n{tk(s['room'])}" if s['m'] and s['room'] else '')
         cim = elo + (f"{B['kepzesek'].get(k, k)} {lapnev[len(k):].strip()}" if lapnev.startswith(k) else lapnev)
         lap, w = lapmodell(cim, items, P, B, label, lambda s, col=col: col[s['short']], lista, allapot)
@@ -204,8 +208,9 @@ def osszeallit(P, S, B):
     cap = {r[0]: r[1] for r in P.get('rooms', [])}
     for n, r, sz in sorted({(s['name'], s['room'], s.get('size') or 0) for s in S if s['m'] and s['room'] in cap and (s.get('size') or 0) > cap[s['room']]}):
         warn.append(f'létszám > terem: {n} – {sz} fő, {r} ({cap[r]} fő)')
+    ismert = {e['name'] for e in P.get('idopont_nelkul', [])}
     for nt in P.get('notes', []):
-        if nt and nt[0] == 'e-learning': warn.append(f'e-learning tárgy, alkalom nélkül (a tárgylistába kézzel pótolandó): {nt[1]}')
+        if nt and nt[0] == 'e-learning' and nt[1] not in ismert: warn.append(f'e-learning tárgy, alkalom nélkül (a tárgylistába kézzel pótolandó): {nt[1]}')
     return kepz, okt, list(dict.fromkeys(warn))
 
 
@@ -403,6 +408,59 @@ def pdf(lapok, path):
     cv.save()
 
 
+# ---------------------------------------------------------------- hallgatói HTML-órarend
+def kiegeszit(P, minta=False):
+    """Ami nem az órarend része, és a böngészős mentésben vagy egy régebbi futás mappájában nincs benne (időpont nélküli tárgyak,
+    telephelyek), az a félév mostani adatkészletéből (adatok\\sessions.json, minta módban minta\\sessions.json) jön."""
+    p = os.path.join(ROOT, 'minta' if minta else 'adatok', 'sessions.json'); A = {}
+    if os.path.exists(p):
+        try: A = _json(p)
+        except (OSError, ValueError): A = {}
+    if 'idopont_nelkul' in A: P['idopont_nelkul'] = A['idopont_nelkul']
+    P.setdefault('idopont_nelkul', [])
+    if not P.get('site'): P['site'] = A.get('site', {})
+    return P
+
+
+def hallgatoi_adat(k, cohs, P, S, B, ma=None):
+    """Egy képzés hallgatói órarendjének adatai (a hallgatoi.html sablon D változója)."""
+    tk = lambda r: teremkod(r, B['teremkod']); ma = ma or datetime.date.today(); y = B['felev']
+    m = re.fullmatch(r'(\d{4})/(\d\d)-([12])', y)
+    felev_nev = f"{m[1]}/{m[2]}. tanév, {'őszi' if m[3] == '1' else 'tavaszi'} félév" if m else y
+    W = []
+    for n, (p, sz, tan) in enumerate(hetek(P['dates'])):
+        megj = B['het_megjegyzes'].get(p, '')
+        W.append(dict(p=p, sz=sz, tan=tan, label=B['elso_het'] if n == 0 else f'{n}. hét', short=('Reg. hét' if B['elso_het'] == 'Regisztrációs hét' else B['elso_het']) if n == 0 else f'{n}. hét', note=megj))
+    ses = []
+    for s in S:
+        typ = {c: s.get('typ', {}).get(c) or 'K' for c in s['cohs'] if c in cohs}
+        if not typ: continue
+        ses.append(dict(id=s['id'], d=s['d'], t=s['t'], len=s['len'], m=1 if s['m'] else 0, room=tk(s['room']) if s['m'] and s['room'] else '', zh=bool(s['zh']),
+                        name=s['name'], code='' if taj(s) else s['code'], teacher=s['teacher'], typ=typ, taj=taj(s)))
+    E = [dict(name=e['name'], code=e['code'], teacher=e['teacher'], form=e.get('form', 'e-learning'), hours=e.get('hours') or 0, typ={c: e['typ'].get(c, 'K') for c in e['cohs'] if c in cohs})
+         for e in P.get('idopont_nelkul', []) if any(c in cohs for c in e['cohs'])]
+    cimke = lambda c: kepzes(c)[1][len(k):].strip() if kepzes(c)[1].startswith(k) else c
+    return dict(prog=k, progName=B['kepzesek'].get(k, k), felev=y, felevNev=felev_nev, allapot=f'{ma:%Y. %m. %d.}', allapotIso=ma.isoformat(), minta=P.get('keszlet') == 'minta',
+                dates=P['dates'], slots=P['slots'], weeks=W, cohs=[dict(id=c, label=cimke(c)) for c in cohs], site={c: (P.get('site') or {}).get(c, 'Veszprém') for c in cohs}, S=ses, E=E)
+
+
+def hallgatoi(P, S, B, ki, veg):
+    """Képzésenként egy önálló HTML a ki\\hallgatoi mappába; visszaadja a fájlneveket (a sablon hiányában üres lista)."""
+    sablon = os.path.join(HERE, 'hallgatoi.html')
+    if not os.path.exists(sablon): return []
+    with open(sablon, encoding='utf-8') as f: t = f.read()
+    if '/*DATA*/' not in t: raise SystemExit('A hallgatoi.html sablonban nincs /*DATA*/ helyőrző.')
+    by = collections.OrderedDict()
+    for c in sorted({c for s in S for c in s['cohs']}, key=lambda c: (kepzes(c)[0], c)): by.setdefault(kepzes(c)[0], []).append(c)
+    os.makedirs(os.path.join(ki, 'hallgatoi'), exist_ok=True); out = []
+    for k, cohs in by.items():
+        nev = re.sub(r'[^A-Za-z0-9]+', '_', ekezet_nelkul(k)).strip('_') + '_' + veg + '.html'
+        adat = json.dumps(hallgatoi_adat(k, cohs, P, S, B), ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+        with open(os.path.join(ki, 'hallgatoi', nev), 'w', encoding='utf-8') as f: f.write(t.replace('/*DATA*/', adat))
+        out.append('hallgatoi/' + nev)
+    return out
+
+
 # ---------------------------------------------------------------- a csomag
 def csomag(P, S, ki, B, leiras='', log=print):
     """Elkészíti a közzétételi csomagot a ki mappába. Visszaad: dict(fajlok, figyelmeztetesek, pdf_hiany)."""
@@ -416,6 +474,7 @@ def csomag(P, S, ki, B, leiras='', log=print):
     excel(okt, os.path.join(ki, 'oktatok_orarendje.xlsx'), colw=27, rowh=62); fajlok.append('oktatok_orarendje.xlsx')
     if not hiany: pdf(okt, os.path.join(ki, 'pdf', 'oktatok_orarendje.pdf')); fajlok.append('pdf/oktatok_orarendje.pdf')
     nk = neptun(P, S, B, os.path.join(ki, 'neptun_rogzites.xlsx')); fajlok.append('neptun_rogzites.xlsx')
+    fajlok += hallgatoi(P, S, B, ki, veg)
     minta = P.get('keszlet') == 'minta'
     sor = (['MINTA-ADATOK: kitalált oktatók, tárgyak és termek. Ez NEM a valódi félév órarendje.', ''] if minta else []) + [
         f"Közzétételi csomag – {B['felev']} – készült: {datetime.datetime.now():%Y-%m-%d %H:%M}", f'Forrás: {leiras}', '',
@@ -438,7 +497,7 @@ def main():
     if not forras:
         sys.exit('Nincs miből közzétenni: nem találtam sem böngészőből mentett közzétételi fájlt (orarend-kozzetetel.json),\n'
                  'sem kész órarendet az eredmeny mappában. Előbb futtasd a futtat.bat fájlt, vagy a böngészőben nyomd meg a „Közzétételi csomag” gombot.')
-    P, S, leiras = betolt(forras); minta = P.get('keszlet') == 'minta'
+    P, S, leiras = betolt(forras); minta = P.get('keszlet') == 'minta'; P = kiegeszit(P, minta)
     if not S: sys.exit('A forrásban nincs egyetlen alkalom sem.')
     print(f'Forrás: {leiras}')
     if minta: print('=' * 78 + '\n  MINTA-ADATOK: kitalált oktatók, tárgyak és termek. Ez NEM a valódi félév órarendje.\n' + '=' * 78)
