@@ -11,7 +11,7 @@ Beállítások nézetéből mentett fájl tartalmazhat:
 import collections, os
 from ortools.sat.python import cp_model
 
-DEFAULT_W = dict(day=100, span=6, over8=5, over10=25, tday=15, pref=150, ksat=2, online=2, samewk=8)
+DEFAULT_W = dict(day=100, span=6, over8=5, over10=25, tday=15, pref=150, ksat=2, online=2, samewk=8, wkend=60)
 NS = 12
 
 
@@ -133,6 +133,12 @@ def _build(P, cfg, mode, hint, hardpref, fix=False):
             o8 = new_int(0, 4, ''); m.Add(o8 >= sp - 8)
             o10 = new_int(0, 2, ''); m.Add(o10 >= sp - 10)
             obj += [W['day'] * U[c, d], W['span'] * sp, W['over8'] * o8, W['over10'] * o10]
+        # hétvége: a péntek és a szombat lehetőleg együtt mozogjon, hogy több teljesen szabad hétvége maradjon
+        if W['wkend']:
+            for d in range(0, ND - 1, 2):
+                wk = new_bool(f'w{c}_{d}')
+                m.AddImplication(U[c, d], wk); m.AddImplication(U[c, d + 1], wk)
+                obj.append(W['wkend'] * wk)
 
     # oktatói napok; egy oktató egy napja sem keverhető (vagy teljesen online, vagy teljesen személyes)
     for t, ss in byT.items():

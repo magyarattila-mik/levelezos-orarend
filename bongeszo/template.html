@@ -421,9 +421,9 @@ function analyze(ver){
         else add('Választható tárgy ütközik','figy',`${com.join(', ')}: ${lab(a)} és ${lab(b)}`,[i,j]); }
     }
   }
-  const M = {cohDays:0, holes:0, long8:0, long10:0, teaDays:new Set(L.map(s=>s.o+'|'+s.d)).size, hours:L.reduce((x,s)=>x+s.l,0), sessions:L.length};
+  const M = {cohDays:0, cohWk:0, holes:0, long8:0, long10:0, teaDays:new Set(L.map(s=>s.o+'|'+s.d)).size, hours:L.reduce((x,s)=>x+s.l,0), sessions:L.length};
   let on=0, known=0; const per={};
-  for (const c of COHS){ const list=L.filter(s=>s.h.includes(c)); const ds=dayStats(list); per[c]={ds,list};
+  for (const c of COHS){ const list=L.filter(s=>s.h.includes(c)); const ds=dayStats(list); per[c]={ds,list}; M.cohWk+=new Set(Object.keys(ds).map(d=>d>>1)).size;
     for (const d in ds){ const o=ds[d]; M.cohDays++; M.holes+=o.holes; if(o.span>8) M.long8++; if(o.span>10) M.long10++;
       if (o.modes.size>1) add('Kevert nap (online és személyes egy napon)','hiba',`${c}, ${dLong(+d)}`,o.list.map(s=>s.i));
       if (o.span>10) add('10 tanóránál hosszabb nap','figy',`${c}, ${dLong(+d)}: ${o.span} tanóra (${D.slots[Math.min(...o.cov)]}–${endT(Math.max(...o.cov))})`,o.list.map(s=>s.i));
@@ -540,7 +540,7 @@ function viewOverview(){
       if (d%2) body+='<td class="sp"></td>'; }
     body+=`<td class="tot">${Object.keys(ds).length}</td><td class="tot">${list.reduce((x,s)=>x+s.l,0)}</td></tr>`; }
   return `<div class="vh"><h1>${S.ver==='opt'?'Optimalizált javaslat':'Eredeti változat'}</h1><span class="sub">${M.sessions} alkalom, ${M.hours} tanóra, ${COHS.length} évfolyam, ${entities('tea').length} oktató, ${NW} hétvége</span></div>
-  <div class="tiles">${tile('Kemény ütközés',M.hard,N.hard)}${tile('Évfolyam-nap',M.cohDays,N.cohDays)}${tile('Oktatói nap',M.teaDays,N.teaDays)}${tile('Lyukasóra',M.holes,N.holes)}${tile('8 tanóránál hosszabb nap',M.long8,N.long8)}${tile('10 tanóránál hosszabb nap',M.long10,N.long10)}${tile('Online arány',M.online,null,false,'%')}</div>
+  <div class="tiles">${tile('Kemény ütközés',M.hard,N.hard)}${tile('Évfolyam-nap',M.cohDays,N.cohDays)}${tile('Évfolyam-hétvége',M.cohWk,N.cohWk)}${tile('Oktatói nap',M.teaDays,N.teaDays)}${tile('Lyukasóra',M.holes,N.holes)}${tile('8 tanóránál hosszabb nap',M.long8,N.long8)}${tile('10 tanóránál hosszabb nap',M.long10,N.long10)}${tile('Online arány',M.online,null,false,'%')}</div>
   <section class="card"><h2>Féléves terhelés</h2><div class="pad">
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><span class="seg" data-f="hmDim"><button data-v="coh">évfolyamok</button><button data-v="tea">oktatók</button><button data-v="room">termek</button></span>
     <span style="color:var(--muted);font-size:12.5px">A cellában az aznapi tanórák száma áll${filtersOn()?' (a szűrőknek megfelelő alkalmakból)':''}. Kattintásra megnyílik a féléves órarend.</span></div>
@@ -970,13 +970,14 @@ $('loadf').addEventListener('change', async e=>{ const f=e.target.files[0]; e.ta
 
 /* ---------- optimalizáló a böngészőben ---------- */
 // Ugyanazt a célfüggvényt használja, mint a felhőben futó CP-SAT modell (solve.py), de helyi kereséssel (szimulált hűtés) javít a mostani állapoton.
-const OPTDEF = {stab:300, day:100, span:6, over8:5, over10:25, tday:15, pref:150, ksat:2, online:2, samewk:8, target:50, hardpref:true, lock:true, secs:20, percFull:10, percMin:3};
+const OPTDEF = {stab:300, day:100, span:6, over8:5, over10:25, tday:15, pref:150, ksat:2, online:2, samewk:8, wkend:60, target:50, hardpref:true, lock:true, secs:20, percFull:10, percMin:3};
 const OPTSPEC = [
   ['day','Tanítási nap','Ennyibe kerül minden nap, amikor egy évfolyamnak be kell jönnie vagy be kell jelentkeznie. Ez a legfontosabb cél: kevesebb nap.'],
   ['span','Nap hossza','Az évfolyam napjának minden tanórája az első óra kezdetétől az utolsó végéig, a lyukasórákkal együtt.'],
   ['over8','8 tanóra feletti óra','Pótdíj minden tanóráért, amellyel egy nap túllépi a 8 tanórát.'],
   ['over10','10 tanóra feletti óra','További pótdíj a 10 tanóra feletti órákért.'],
   ['tday','Oktatói nap','Ennyibe kerül minden nap, amikor egy oktatónak órája van.'],
+  ['wkend','Hétvége','Ennyibe kerül minden hétvége, amelyen egy évfolyamnak van órája. Ettől a péntek és a szombat együtt mozog: ha pénteken van óra, a többi inkább ugyanannak a hétvégének a szombatjára kerül, így több teljesen szabad hétvége marad. Ha kisebb a tanítási nap súlyánál, a napok száma emiatt nem nő; 0 kikapcsolja.'],
   ['samewk','Ugyanaz a tárgy egy hétvégén','Büntetés, ha egy tárgy két egymást követő alkalma ugyanannak a hétvégének a péntekére és szombatjára esik.'],
   ['ksat','Kötelező tárgy pénteken','Enyhe terelés: a kötelező tárgyak lehetőleg szombatra kerüljenek.'],
   ['online','Eltérés az online célaránytól','Évfolyamonként minden tanóra eltérés a célaránytól.'],
@@ -991,6 +992,7 @@ function makeOptimizer(P){
   const maskOf=(t,l)=>((1<<l)-1)<<t;
   function dayCost(mask){ if(!mask) return 0; const lo=31-Math.clz32(mask&-mask), hi=31-Math.clz32(mask), sp=hi-lo+1;
     return W.day+W.span*sp+W.over8*Math.min(4,Math.max(0,sp-8))+W.over10*Math.min(2,Math.max(0,sp-10)); }
+  const wkCost=x=>(W.wkend&&(coh[x]|coh[x^1]))?W.wkend:0;      // x = évfolyam*ND+nap; a hétvége másik napja x^1 (a napok párban állnak: péntek, szombat)
   const devCost=c=>W.online*2*Math.abs(inp[c]-tot[c]*(1-P.target/100));
   const TB=P.tblk, CB=P.cblk, RB=P.rblk, DB=P.dblk, RG=P.rgrp;   // eseti korlátozások: foglalt sávok oktatónként, évfolyamonként, termenként, mindenkinek
   function sessCost(s){ const sat=s.d&1; let c=(s.p===0)?(sat?W.pref:0):(s.p===1)?(sat?0:W.pref):((s.K&&!sat)?W.ksat:0);
@@ -998,12 +1000,12 @@ function makeOptimizer(P){
     return c; }
   const pairCost=(a,b)=>(placed[a.i]&&placed[b.i]&&(a.d>>1)===(b.d>>1)&&a.d!==b.d)?W.samewk:0;
   function add(s){ const mask=maskOf(s.t,s.l), d=s.d; placed[s.i]=1;
-    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x]); coh[x]|=mask; total+=dayCost(coh[x]); cm[s.m][x]++; if(s.m&&s.lr){ total-=devCost(c); inp[c]+=s.lr; total+=devCost(c); } }
+    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x])+wkCost(x); coh[x]|=mask; total+=dayCost(coh[x])+wkCost(x); cm[s.m][x]++; if(s.m&&s.lr){ total-=devCost(c); inp[c]+=s.lr; total+=devCost(c); } }
     const x=s.o*ND+d; if(!tea[x]) total+=W.tday; tea[x]|=mask; tmc[s.m][x]++; if(s.r>=0) room[s.r*ND+d]|=mask;
     total+=sessCost(s); if(s.prev>=0) total+=pairCost(S[s.prev],s); if(s.next>=0) total+=pairCost(s,S[s.next]); }
   function remove(s){ const mask=maskOf(s.t,s.l), d=s.d;
     total-=sessCost(s); if(s.prev>=0) total-=pairCost(S[s.prev],s); if(s.next>=0) total-=pairCost(s,S[s.next]);
-    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x]); coh[x]&=~mask; total+=dayCost(coh[x]); cm[s.m][x]--; if(s.m&&s.lr){ total-=devCost(c); inp[c]-=s.lr; total+=devCost(c); } }
+    for (const c of s.h){ const x=c*ND+d; total-=dayCost(coh[x])+wkCost(x); coh[x]&=~mask; total+=dayCost(coh[x])+wkCost(x); cm[s.m][x]--; if(s.m&&s.lr){ total-=devCost(c); inp[c]-=s.lr; total+=devCost(c); } }
     const x=s.o*ND+d; tea[x]&=~mask; tmc[s.m][x]--; if(!tea[x]) total-=W.tday; if(s.r>=0) room[s.r*ND+d]&=~mask; placed[s.i]=0; }
   // a q terem foglalt sávjai a d napon; az összenyitható terem (pl. A227+A228) a részeivel együtt foglalt, és viszont
   function rocc(q,d){ let m=RB[q*ND+d]; const g=RG[q]; for(let i=0;i<g.length;i++) m|=room[g[i]*ND+d]; return m; }
@@ -1085,11 +1087,11 @@ function buildProblem(mode){
   for (const c of E.cons){ const mk=consMask(c);
     if(c.type==='all') dblk[c.d]|=mk; else if(c.type==='tea'&&c.who in teaIx) tblk[teaIx[c.who]*ND+c.d]|=mk; else if(c.type==='coh'&&c.who in cohIx) cblk[cohIx[c.who]*ND+c.d]|=mk; else if(c.type==='room') D.rooms.forEach((r,q)=>{ if(roomHit(c.who,r[0])) rblk[q*ND+c.d]|=mk; }); }
   return {sessions, ND, hardpref:!!o.hardpref, nTea:nT, nCoh:COHS.length, nRoom:D.rooms.length, rgrp:D.rooms.map(r=>D.rooms.map((q,i)=>roomHit(r[0],q[0])?i:-1).filter(i=>i>=0)), target:+o.target, tblk, cblk, rblk, dblk, T0:mode==='min'?6:40,
-    W:{stab:mode==='min'?Math.max(1,+o.stab||300):0, day:+o.day, span:+o.span, over8:+o.over8, over10:+o.over10, tday:+o.tday, pref:+o.pref, ksat:+o.ksat, online:+o.online, samewk:+o.samewk}};
+    W:{stab:mode==='min'?Math.max(1,+o.stab||300):0, day:+o.day, span:+o.span, over8:+o.over8, over10:+o.over10, tday:+o.tday, pref:+o.pref, ksat:+o.ksat, online:+o.online, samewk:+o.samewk, wkend:+o.wkend}};
 }
 let optRun=null, lastRun=null;
 // A helyi optimalizálónak (run.py) szóló beállítások: súlyok, korlátozások, rögzítések, igények és a mostani órarend. Fájlba menthető, vagy az indító viszi át.
-function cfgObj(){ const o=S.opt; return {weights:{day:+o.day,span:+o.span,over8:+o.over8,over10:+o.over10,tday:+o.tday,pref:+o.pref,ksat:+o.ksat,online:+o.online,samewk:+o.samewk}, target:+o.target, hardpref:!!o.hardpref, stab:+o.stab, made:D.made, secs:300,
+function cfgObj(){ const o=S.opt; return {weights:{day:+o.day,span:+o.span,over8:+o.over8,over10:+o.over10,tday:+o.tday,pref:+o.pref,ksat:+o.ksat,online:+o.online,samewk:+o.samewk, wkend:+o.wkend}, target:+o.target, hardpref:!!o.hardpref, stab:+o.stab, made:D.made, secs:300,
       constraints:E.cons.map(c=>({type:c.type, who:c.who, date:D.dates[c.d], t0:c.t0, t1:c.t1, note:c.note})),
       pins:D.versions.opt.filter(s=>isPinned(s)||(o.lock&&isManual(s))).map(s=>({id:s.i, d:s.d, t:s.t, m:s.m})),
       uj_evfolyamok:Object.fromEntries(Object.entries(D.size).filter(([c])=>!(c in SIZE0))),
@@ -1150,7 +1152,7 @@ function indResult(v){
   if(indHere(v)) return `<p class="txt indres"><span class="tag ok">Ez az új órarend</span> A saját gépen futó megoldó legutóbbi eredményét látod. A hozzá tartozó Excel-táblák mappája: ${esc(v.mappa)}</p>`;
   const z=v.osszegzes||{}, M=analyze('opt').M, row=(lab,a,b)=>b==null?'':`<tr><td>${lab}</td><td class="num">${a}</td><td class="num"><b>${b}</b></td></tr>`;
   return `<div class="indres"><p class="txt"><span class="tag ok">Kész</span> Új órarend készült (${indFmt(v.mp)} perc)${v.elmozditva!=null?`, a kiindulóhoz képest <b>${v.elmozditva}</b> alkalom került új helyre`:''}. A megnyitott órarend nem változott: az új külön fájlban van, az Excel-táblákkal együtt.${v.puha_napigeny?' <span class="tag bad">Figyelem</span> A feltételek csak úgy teljesültek, hogy az oktatók péntek/szombat igénye puha feltétel volt; az érintett alkalmakat az új órarend Ellenőrzés nézete mutatja.':''}</p>
-    <div class="scroll"><table><thead><tr><th>Mutató</th><th class="num">Megnyitott órarend</th><th class="num">Új órarend</th></tr></thead><tbody>${row('Kemény hiba',M.hard,(z.hibak||[]).length)}${row('Évfolyam-nap',M.cohDays,z.evfolyam_nap)}${row('Oktatói nap',M.teaDays,z.oktatoi_nap)}${row('Lyukasóra',M.holes,z.lyukasora)}${row('8 tanóránál hosszabb nap',M.long8,z.hosszu_nap)}</tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>Mutató</th><th class="num">Megnyitott órarend</th><th class="num">Új órarend</th></tr></thead><tbody>${row('Kemény hiba',M.hard,(z.hibak||[]).length)}${row('Évfolyam-nap',M.cohDays,z.evfolyam_nap)}${row('Évfolyam-hétvége',M.cohWk,z.evfolyam_hetvege)}${row('Oktatói nap',M.teaDays,z.oktatoi_nap)}${row('Lyukasóra',M.holes,z.lyukasora)}${row('8 tanóránál hosszabb nap',M.long8,z.hosszu_nap)}</tbody></table></div>
     <div class="runrow"><button class="pbtn" data-act="indopen">Az új órarend megnyitása</button><span class="st">${esc(v.mappa)}</span></div></div>`; }
 function indPart(kind){ const st=IND.st, ok=IND.state==='ok'&&!!st, run=ok&&st.fut, v=ok&&st.veg;
   if(kind==='status') return IND.state==='?'?'<span class="tag unk">Keresem…</span> Keresem a saját gépen futó programot.'
@@ -1175,7 +1177,7 @@ function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastR
   else if(r) res=`<div class="pad"><p style="margin:0 0 8px">${(r.moved||r.rooms)?`<b>${r.moved} alkalom</b> került új helyre${r.rooms?`, további <b>${r.rooms}</b> csak termet cserélt`:''} (${Math.round(r.secs)} mp${r.stopped?', leállítva':''}). A változás a Módosítások között látszik.${r.relaxed?' <span class="tag bad">Figyelem</span> A korlátozások mellett nem fért el minden alkalom az oktató által kért napon (péntek vagy szombat), ezért a keresés ezt az igényt kivételesen puha feltételként kezelte. Az érintett alkalmakat az Ellenőrzés nézet mutatja.':''}`:(r.mode==='min'?'Nem kellett változtatni: az órarend megfelel a korlátozásoknak.':'A keresés nem talált a mostaninál jobb beosztást ezekkel a súlyokkal.')} ${(r.moved||r.rooms)?'<button class="link" data-act="undo">Az egész futás visszavonása</button>':''}</p>
     <div class="scroll"><table style="max-width:560px"><thead><tr><th>Mutató</th><th class="num">Előtte</th><th class="num">Utána</th><th class="num">Változás</th></tr></thead><tbody>
     <tr><td>Célérték (kisebb a jobb)</td><td class="num">${Math.round(r.init)}</td><td class="num"><b>${Math.round(r.best)}</b></td><td class="num">${Math.round(r.best-r.init)?`<span class="tag ok">−${Math.abs(Math.round(r.best-r.init))}</span>`:'–'}</td></tr>
-    ${row('Kemény ütközés','hard')}${row('Évfolyam-nap','cohDays')}${row('Oktatói nap','teaDays')}${row('Lyukasóra','holes')}${row('8 tanóránál hosszabb nap','long8')}${row('10 tanóránál hosszabb nap','long10')}${row('Online arány','online',false,'%')}</tbody></table></div></div>`;
+    ${row('Kemény ütközés','hard')}${row('Évfolyam-nap','cohDays')}${row('Évfolyam-hétvége','cohWk')}${row('Oktatói nap','teaDays')}${row('Lyukasóra','holes')}${row('8 tanóránál hosszabb nap','long8')}${row('10 tanóránál hosszabb nap','long10')}${row('Online arány','online',false,'%')}</tbody></table></div></div>`;
   const cd=S.cd=Object.assign({type:'room', who:'I1', d:0, t0:0, t1:12}, S.cd||{});
   const whoList=cd.type==='room'?D.rooms.map(x=>[x[0],`${x[0]} (${x[1]} fő)`]):cd.type==='tea'?entities('tea').map(x=>[x,tname(x)]):cd.type==='coh'?COHS.map(x=>[x,x]):[];
   if(whoList.length&&!whoList.some(x=>x[0]===cd.who)) cd.who=whoList[0][0];
@@ -1262,7 +1264,7 @@ function viewHelp(){ const sec=(id,h,body)=>`<section class="card" id="h-${id}">
   ${sec('mukodes','Hogyan működik az optimalizáló?',`<p><b>Mit dönt el.</b> Minden alkalomhoz (egy tárgy egy oktatóval tartott, összefüggő blokkja) három dolgot választ: a napot a ${NW} hétvége ${D.dates.length} napja közül, a kezdő tanórát a napi 12 sávból, és azt, hogy online vagy személyes legyen. A személyes alkalmak termet is kapnak.</p>
     <p><b>Amit mindig betart (kemény feltételek).</b></p>
     <ul><li>Egy oktatónak és egy évfolyamnak egyszerre csak egy órája lehet.</li><li>Az oktató kizárt napjaira nem kerül óra, a rögzített napok a helyükön maradnak.</li><li>Egy évfolyam egy napja vagy teljesen online, vagy teljesen személyes. Ugyanez igaz az oktatókra: egy oktatónak sem lehet egy napon online és személyes órája is.</li><li>A zárthelyi (ZH) alkalmak mindig személyesek.</li><li>Egy nap legfeljebb 12 tanóra (8:00–18:30).</li><li>Egy tárgy alkalmai az oktató által megadott sorrendben követik egymást.</li><li>Személyes alkalomhoz kell megfelelő típusú, elég nagy, szabad terem; a speciális laborokban egyszerre egy óra lehet.</li></ul>
-    <p><b>Amit javítani próbál (célfüggvény).</b> A Beállítások nézet „Haladó: a célfüggvény súlyai” táblázatának szempontjait súlyozva összeadja, és ezt az összeget csökkenti. A legnagyobb súlya a tanítási napok számának van, ezért inkább hosszabb napokat ad, ha így kevesebbszer kell bejönni.</p>
+    <p><b>Amit javítani próbál (célfüggvény).</b> A Beállítások nézet „Haladó: a célfüggvény súlyai” táblázatának szempontjait súlyozva összeadja, és ezt az összeget csökkenti. A legnagyobb súlya a tanítási napok számának van, ezért inkább hosszabb napokat ad, ha így kevesebbszer kell bejönni. A második a hétvége: egy évfolyam pénteki és szombati napjait lehetőleg ugyanarra a hétvégére teszi, hogy minél több hétvégéje maradjon teljesen szabad. Az Áttekintés „Évfolyam-hétvége” mutatója azt számolja, összesen hány hétvégén van órája az évfolyamoknak (kisebb a jobb).</p>
     <p><b>A teljes megoldó (CP-SAT)</b> a feltételeket matematikai modellként írja fel, és módszeresen bejárja a lehetőségeket: közben alsó korlátot is számol, vagyis tudja, legfeljebb mennyivel lehetne még jobb az eredmény. A termeket második lépésben osztja ki.</p>
     <p><b>A böngészős gyors változat</b> helyi keresés (szimulált hűtés): véletlenszerűen kiválaszt egy alkalmat, megkeresi neki a legjobb megengedett helyet néhány napon, és a cserét elfogadja, ha javít. Eleinte kisebb rontást is megenged, hogy ne ragadjon be, a futás végére már csak a javításokat. A legjobb talált állapotot adja vissza.</p>
     <p><b>Újratervezés.</b> Eseti korlátozásoknál a cél kiegészül egy taggal: minden elmozdított óra költség. Előbb a szabálytalanná vált órák kapnak új helyet (ha kell, más, nem rögzített órákat kiszorítva), utána a keresés igyekszik minél több órát visszatenni az eredeti helyére.</p>

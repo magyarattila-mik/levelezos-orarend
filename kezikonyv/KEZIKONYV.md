@@ -368,11 +368,14 @@ A „Haladó: a célfüggvény súlyai” rész alapból össze van csukva, és 
 | 8 tanóra feletti óra | 5 | Minden tanóra, amellyel egy nap túllépi a 8 tanórát. |
 | 10 tanóra feletti óra | 25 | További pótdíj a 10 tanóra feletti órákért. |
 | Oktatói nap | 15 | Minden nap, amikor egy oktatónak órája van. |
+| Hétvége | 60 | Minden hétvége, amelyen egy évfolyamnak van órája. Ettől a péntek és a szombat együtt mozog, és több teljesen szabad hétvége marad. Amíg kisebb a tanítási nap súlyánál, a napok száma emiatt nem nő; 0 kikapcsolja. |
 | Ugyanaz a tárgy egy hétvégén | 8 | Ha egy tárgy két egymást követő alkalma ugyanannak a hétvégének a péntekére és szombatjára esik. |
 | Kötelező tárgy pénteken | 2 | Enyhe terelés: a kötelező tárgyak lehetőleg szombatra kerüljenek. |
 | Eltérés az online célaránytól | 2 | Évfolyamonként minden tanóra eltérés a célaránytól. |
 | Oktatói napigény megsértése | 150 | Csak akkor számít, ha a napigény nem kemény feltétel. |
 | Online célarány (%) | 50 | Célérték, nem korlát. |
+
+Az Áttekintés „Évfolyam-hétvége” mutatója azt számolja, összesen hány hétvégén van órája az évfolyamoknak; minél kisebb, annál több a szabad hétvége.
 
 Ha rövidebb napokat szeretnél akár több tanítási nap árán is, emeld a „8 tanóra feletti óra” súlyát, vagy csökkentsd a „Tanítási nap” súlyát. Az **Alapértékek visszaállítása** gomb mindent visszatesz.
 
