@@ -69,7 +69,9 @@ def general(seed=2030):
                       mode={'igen': None, 'online': 0, 'személyes': 1}[tj], need='L', size=SIZE[c], reqroom='', daypref='bármelyik', why='', busy=busy[m], site=SITE.get(c, 'Veszprém'), taj=True))
         nrow += 1
     for s in S: s['busy'] = busy[s['mono']]
-    return dict(keszlet='minta', lead=LEAD, taj=TAJ, dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S) or m in LEAD.values()},
+    tm = TEACHERS[0][0]; tav = [dict(code='MINTA900', name='Önálló projektmunka', short='PROJEKT', teacher=name[tm], mono=tm, cohs=['Minta BSc 6'], typ={'Minta BSc 6': 'KV'}, hours=18, form='e-learning')]
+    notes.append(['e-learning', tav[0]['name'], tav[0]['teacher'], 'nincs időpont'])
+    return dict(keszlet='minta', idopont_nelkul=tav, lead=LEAD, taj=TAJ, dates=D, slots=SLOTS, sessions=S, rooms=ROOMS, size=SIZE, notes=notes, monoName={m: v for m, v in TEACHERS if any(s['mono'] == m for s in S) or m in LEAD.values() or m == tm},
                 site={c: SITE.get(c, 'Veszprém') for c in SIZE}, roomSite={r[0]: ROOMSITE.get(r[0], 'Veszprém') for r in ROOMS}, dayrule={c: DAYRULE.get(c, 'nincs') for c in SIZE})
 
 

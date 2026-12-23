@@ -1,7 +1,8 @@
 """Félév eleji adatbetöltés egyetlen Excel-munkafüzetből.
 
   felev.py sablon  [sessions.json] [kimenet.xlsx]   a mostani adatkészlet kiírása kitöltött munkafüzetként (minta a következő félévhez)
-  felev.py betolt  [felev_adatok.xlsx]              ellenőrzés, hiánylista, majd az adatkészlet (adatok/sessions.json) cseréje
+  felev.py betolt  [felev_adatok.xlsx] [--igen | --csak-kerdes]   ellenőrzés, hiánylista, majd az adatkészlet (adatok/sessions.json) cseréje
+                   (--igen: nem kérdez; --csak-kerdes: ha megerősítés kellene, kiírja, mi történne, és 5-ös kóddal kilép, semmit sem változtat)
                                                     kilépési kód: 0 betöltve, 1 hiba, 2 nincs változás, 3 megszakítva,
                                                     4 betöltve, és csak a szaktájékoztatók változtak (a kész órarend megmaradt)
 
@@ -19,6 +20,7 @@ TYPN = {'L': 'előadó', 'P': 'gépterem', 'S': 'speciális'}; TYPC = {v: k for 
 SITES = ['Veszprém', 'Zalaegerszeg', 'Nagykanizsa']; SITE0 = SITES[0]      # telephelyek; az üres cella Veszprémet jelent
 DAYRULES = ['nincs', 'kötelező: szombat', 'csak péntek']                   # az évfolyam napszabálya az igénybekéréshez (MSc; tanárképzés)
 TAJ = ['igen', 'online', 'személyes']                                      # szaktájékoztató az évfolyamnak: igen (bármelyik forma), vagy kötött formával
+TAVFORMA = 'e-learning'                                                    # időpont nélküli tárgy: órarendi alkalma nincs, de a közzétett órarendben szerepel
 TAJ_KOD, TAJ_NEV, TAJ_ROVID = 'SZAKTAJ', 'Szaktájékoztató', 'SZAKTÁJ'      # az automatikusan készülő alkalom kódja és neve
 HEAD = {
     'Naptár': [('Dátum', 14), ('Nap', 10)],
@@ -40,7 +42,8 @@ HELP = {
               'Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa; egy tárgy csak az évfolyama telephelyén kap termet.',
     'Oktatók': 'A tiltott napok ÉÉÉÉ-HH-NN alakban, vesszővel elválasztva. Csak a Naptár lapon szereplő napoknak van hatása.',
     'Tárgyak': 'Egy sor = egy tárgy egy oktatóval. Évfolyamok: "MI BSc 2:K; PI BSc 2:KV" (K kötelező, KV választható). Órabontás: "6+6+4ZH". '
-               'Forma: mindegy / személyes / online. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
+               'Forma: mindegy / személyes / online. Időpont nélküli tárgy: Forma "e-learning", az Órabontásban az összes óraszám (például 18) – '
+               'órarendi alkalmat nem kap, de a közzétett órarendek tárgylistájában szerepel. Terem: előadó / gépterem / egy terem neve. Napigény: bármelyik / péntek / szombat. '
                'Rögzített napok és legkorábbi kezdés: alkalmanként, pontosvesszővel (üresen hagyható), például "2027-02-19; ; 2027-04-09". '
                'Együtt oktatás (a másik oktató monogramja), Megjegyzés, Indoklás: tájékoztató adatok az oktatói igénybekérésből, az órarendet nem befolyásolják. '
                'Létszámkeret: a meghirdetett kurzus maximális létszáma (üresen hagyható). Ha kisebb, mint az évfolyamok együttes létszáma, '
@@ -71,6 +74,7 @@ def sablon(src, dst):
     for s in S: busy.setdefault(s['mono'], set()).update(s['busy'])
     S = [s for s in S if not s.get('taj')]          # a szaktájékoztató nem tárgysor: az Évfolyamok lap jelöléséből készül
     names = dict(P.get('monoName', {}))
+    for e in P.get('idopont_nelkul', []): busy.setdefault(e['mono'], set()); names.setdefault(e['mono'], e['teacher'])
     for s in S: names.setdefault(s['mono'], s['teacher'])
     sheet('Oktatók', [[m, names.get(m, m), ', '.join(sorted(busy[m]))] for m in sorted(busy, key=lambda m: names.get(m, m))])
     rooms = {n for n, _, _ in P['rooms']}; rows = {}
@@ -84,8 +88,10 @@ def sablon(src, dst):
                     '; '.join(s['fix'] or '' for s in v) if any(s['fix'] for s in v) else '',
                     '; '.join(SLOTS[s['ws']] if s['ws'] is not None else '' for s in v) if any(s['ws'] is not None for s in v) else '',
                     f.get('co', ''), f.get('note', ''), f.get('why', ''), f.get('keret') or ''])
+    for e in P.get('idopont_nelkul', []):
+        out.append([e['code'], e['name'], e['short'], e['mono'], '; '.join(f"{c}:{e['typ'].get(c, 'K')}" for c in e['cohs']), str(e['hours'] or ''), TAVFORMA, '', '', '', '', '', '', '', ''])
     ws = sheet('Tárgyak', out)
-    for col, lst in (('G', 'mindegy,személyes,online'), ('I', 'bármelyik,péntek,szombat')):
+    for col, lst in (('G', 'mindegy,személyes,online,' + TAVFORMA), ('I', 'bármelyik,péntek,szombat')):
         dv = DataValidation(type='list', formula1=f'"{lst}"', allow_blank=True); ws.add_data_validation(dv); dv.add(f'{col}2:{col}1000')
     wb.save(dst); print(f'Kiírva: {dst} ({len(out)} tárgysor, {len(S)} alkalom)')
 
@@ -187,7 +193,7 @@ def beolvas(path):
             else: busy.append(d)
         tea[m] = dict(name=_txt(r[1]), busy=sorted(set(busy)))
     # Tárgyak
-    S, notes, elter = [], [], []
+    S, notes, elter, tav = [], [], [], []
     rn = {r[0]: r for r in rooms}; mx = {(st, t): max([r[1] for r in rooms if r[2] == t and rsite[r[0]] == st] or [0]) for t in 'LP' for st in SITES}
     for ri, (i, r) in enumerate(rows('Tárgyak')):
         code, name, short, mono, cohs_t, split, form, terem, day, fix_t, ws_t, co, note, why, keret_t = [_txt(x) for x in r]; w = f'Tárgyak {i}. sor ({name or code})'
@@ -204,6 +210,10 @@ def beolvas(path):
         if not cohs:
             if not hibas_evf: err.append(f'{w}: nincs évfolyam megadva.')
             continue
+        if form.lower().replace('-', '') == TAVFORMA.replace('-', ''):       # időpont nélküli tárgy: nem kerül az órarendbe, csak a közzétett tárgylistákba
+            if split and not re.fullmatch(r'\d{1,3}(\s*\+\s*\d{1,3})*', split): err.append(f'{w}: e-learning tárgynál az órabontás az összes óraszám (például 18), vagy üres.'); continue
+            tav.append(dict(code=code, name=name, short=short or name[:8].upper(), teacher=tea[mono]['name'], mono=mono, cohs=cohs, typ=typ, hours=sum(int(x) for x in re.findall(r'\d+', split)), form=TAVFORMA))
+            notes.append([TAVFORMA, name, tea[mono]['name'], 'nincs időpont']); continue
         blocks = []
         for x in re.split(r'\s*\+\s*', split):
             m = re.match(r'^(\d{1,2})\s*(zh)?$', x, re.I)
@@ -211,7 +221,7 @@ def beolvas(path):
             blocks.append((int(m.group(1)), bool(m.group(2))))
         if not blocks: err.append(f'{w}: hiányzó vagy hibás órabontás: „{split}” (példa: 6+6+4ZH, alkalmanként legfeljebb 12).'); continue
         mode = {'': None, 'mindegy': None, 'személyes': 1, 'online': 0}.get(form.lower(), 'x')
-        if mode == 'x': err.append(f'{w}: a forma mindegy, személyes vagy online lehet.'); continue
+        if mode == 'x': err.append(f'{w}: a forma mindegy, személyes, online vagy (időpont nélküli tárgynál) e-learning lehet.'); continue
         day = day.lower() or 'bármelyik'
         if day not in ('bármelyik', 'péntek', 'szombat'): err.append(f'{w}: a napigény bármelyik, péntek vagy szombat lehet.'); continue
         tl = terem.lower(); req = ''; st = site[cohs[0]]
@@ -291,14 +301,14 @@ def beolvas(path):
         for c in size:
             if c not in load: warn.append(f'{c}: nincs egyetlen tárgya sem.')
         for m in tea:
-            if m not in tl and m not in lead.values(): warn.append(f"{tea[m]['name']} [{m}]: nincs tárgya.")
+            if m not in tl and m not in lead.values() and not any(e['mono'] == m for e in tav): warn.append(f"{tea[m]['name']} [{m}]: nincs tárgya.")
     if err: return None, err, warn
     P = dict(keszlet=datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S'), dates=dates, slots=SLOTS, sessions=S, rooms=rooms, size=size, notes=notes, monoName={m: t['name'] for m, t in tea.items()},
-             site=site, roomSite=rsite, dayrule=dayrule, lead=lead, taj=taj)
+             site=site, roomSite=rsite, dayrule=dayrule, lead=lead, taj=taj, idopont_nelkul=tav)
     return P, err, warn
 
 
-def betolt(path, igen=False):
+def betolt(path, igen=False, csak_kerdes=False):
     if not os.path.exists(path):
         print(f'Nem találom a munkafüzetet: {path}\nKiindulásnak másold a minta\\felev_adatok_minta.xlsx fájlt a csomag mappájába felev_adatok.xlsx néven, és írd át a saját féléved adataira.'); return 1
     print(f'Beolvasás: {path}')
@@ -316,6 +326,10 @@ def betolt(path, igen=False):
         keret = lambda Q: [Q.get('dates'), [list(r) for r in Q.get('rooms', [])], Q.get('size'), sorted((Q.get('roomSite') or {}).items())]
         targyak = lambda Q: [key(s) for s in Q['sessions'] if not s.get('taj')]
         if keret(old) == keret(P) and [key(s) for s in old['sessions']] == [key(s) for s in P['sessions']]:
+            if (old.get('idopont_nelkul') or []) != P['idopont_nelkul']:      # az órarendet nem érinti: helyben frissül, a kész órarend marad
+                old['idopont_nelkul'] = P['idopont_nelkul']; old['notes'] = [n for n in old.get('notes', []) if not n or n[0] != TAVFORMA] + [n for n in P['notes'] if n[0] == TAVFORMA]
+                with open(cur, 'w', encoding='utf-8') as f: json.dump(old, f, ensure_ascii=False)
+                print(f"\nCsak az időpont nélküli (e-learning) tárgyak változtak ({len(P['idopont_nelkul'])} tárgy): az adatkészlet frissült, a kész órarend változatlan."); return 2
             print('\nAz adatkészlet megegyezik a mostanival, nincs teendő.'); return 2
         # A kész órarend megtartása: ami a munkafüzetben nem változott (ugyanaz a tárgy, oktató, alkalom és hossz), a helyén marad,
         # a következő (minimális változtatású) futás csak az új vagy megváltozott alkalmaknak keres helyet, és azt mozdítja el,
@@ -346,6 +360,7 @@ def betolt(path, igen=False):
                                 'Elmozdul az is, ami az új feltételek miatt nem maradhat a helyén (a korábbi állapot az adatok\\archiv mappába kerül).\n'
                                 'A böngészőben azóta kézzel áthelyezett alkalmak csak akkor jönnek át, ha utána volt alapos újratervezés vagy teljes optimalizálás.')
             else: print('Betöltéskor a mostani adatkészlet és a hozzá tartozó órarend az adatok\\archiv mappába kerül, és új órarend készül.')
+            if csak_kerdes: return 5      # a kérdést a böngészős felület teszi fel (indito.py); eddig semmi sem változott
             if input('Folytatod? (i/n) ').strip().lower() not in ('i', 'igen', 'y'): print('Megszakítva, semmi sem változott.'); return 3
         arch = os.path.join(DATA, 'archiv', datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S')); os.makedirs(arch)
         for f in ('sessions.json', 'megoldas.json', 'bea_occ.json'):
@@ -366,8 +381,8 @@ def main():
     a = sys.argv[1:]
     if a and a[0] == 'sablon': sablon(a[1] if len(a) > 1 else os.path.join(DATA, 'sessions.json'), a[2] if len(a) > 2 else os.path.join(ROOT, 'felev_adatok.xlsx'))
     elif a and a[0] == 'betolt':
-        rest = [x for x in a[1:] if x != '--igen']
-        return betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a)
+        rest = [x for x in a[1:] if x not in ('--igen', '--csak-kerdes')]
+        return betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a, '--csak-kerdes' in a)
     else: return __doc__
 
 
