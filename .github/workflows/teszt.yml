@@ -127,6 +127,9 @@ jobs:
           cache: npm
       - name: Műveletek nézet Windowson (a félév lépései a böngészőből, az indítón át)
         shell: cmd
+        env:
+          # a közös tesztsegéd megnézi, megvan-e a minta-felület; ez a teszt nem azt használja (itt optimalizálás nélkül készül a csomag)
+          ORAREND_HTML: dist/helyi_optimalizalo/adatok/template.html
         run: |
           call npm ci || exit /b 1
           node bongeszo\tesztek\muveletek.test.js || exit /b 1
