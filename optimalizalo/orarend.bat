@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title Levelezős órarend - ez az ablak maradjon nyitva
+title Levelezős órarend - indítás
 set PYTHONUTF8=1
 set "VENV=%LOCALAPPDATA%\levelezos_orarend\venv"
 
@@ -24,9 +24,10 @@ if not exist "%VENV%\Scripts\python.exe" (
   "%VENV%\Scripts\python.exe" -m pip install --quiet ortools openpyxl || goto hiba
 )
 
-rem Megnyitja a legutóbbi órarendet a böngészőben, és nyitva marad: rajta keresztül indítható a böngészőből
-rem a teljes optimalizálás és az alapos újratervezés. Kitalált adatokkal:  orarend.bat minta
-"%VENV%\Scripts\python.exe" program\indito.py %*
+rem Megnyitja a legutóbbi órarendet a böngészőben, és a háttérben (ablak nélkül) futva hagyja a programot: rajta keresztül
+rem indulnak a böngészőből a Műveletek nézet lépései, a teljes optimalizálás és az alapos újratervezés. Ez az ablak utána bezárul.
+rem Leállítás: a böngészőben „A program leállítása”. Kitalált adatokkal:  orarend.bat minta
+"%VENV%\Scripts\python.exe" program\indito.py --hatterben %*
 if errorlevel 1 (
   echo.
   pause

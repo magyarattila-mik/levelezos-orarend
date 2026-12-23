@@ -39,7 +39,7 @@ A Műveletek nézet sorban mutatja a félév lépéseit. Minden lépésnél lát
 | 5. Az órarend alakítása | (hivatkozások) | Az Ellenőrzés, az Igények és a Beállítások nézetre mutat. |
 | 6. Közzététel | Közzétételi csomag készítése | A megnyitott órarendből, a kézi módosításokkal együtt készül a csomag; a mappája megnyitható. |
 
-A gombok a saját gépen futó programmal dolgoznak, ezért az órarendet az asztali parancsikonnal (`orarend.bat`) nyisd meg, és a fekete ablakot hagyd nyitva. Kapcsolat nélkül a nézet ezt jelzi, és a gombok nem nyomhatók. Egyszerre egy feladat futhat; a futó feladat a „Megszakítás” gombbal leállítható. Ha egy lépés hibát talál (például hibás a munkafüzet, vagy nyitva van az Excelben), a program üzenete a gomb alatt jelenik meg, és semmi sem változik.
+A gombok a saját gépen futó programmal dolgoznak, ezért az órarendet az asztali parancsikonnal (`orarend.bat`) nyisd meg; a program utána a háttérben fut. Kapcsolat nélkül a nézet ezt jelzi, és a gombok nem nyomhatók. Egyszerre egy feladat futhat; a futó feladat a „Megszakítás” gombbal leállítható. Ha egy lépés hibát talál (például hibás a munkafüzet, vagy nyitva van az Excelben), a program üzenete a gomb alatt jelenik meg, és semmi sem változik.
 
 A program frissítése nem innen történik: arra továbbra is a `frissit.bat` való.
 
@@ -68,9 +68,17 @@ Meglévő telepítést és adatot a telepítő nem ír felül, és megszakadás 
 
 ### Indítás
 
-Kattints duplán az asztali „Levelezos orarend” parancsikonra vagy a program mappájában az `orarend.bat` fájlra. Megnyílik a böngészőben a legutóbbi órarend, mellette pedig nyitva marad egy fekete ablak.
+Kattints duplán az asztali „Levelezos orarend” parancsikonra vagy a program mappájában az `orarend.bat` fájlra. Megnyílik a böngészőben a legutóbbi órarend. Az indító fekete ablaka egy pillanatra megjelenik, majd bezárul: a program a háttérben, külön ablak nélkül fut tovább.
 
-A fekete ablakot hagyd nyitva, amíg dolgozol: ezen keresztül indulnak a böngészőből a Műveletek nézet lépései, az alapos újratervezés és a teljes optimalizálás. Ha bezárod, az órarend továbbra is nézhető és szerkeszthető, csak ezek a gombok nem működnek.
+A háttérben futó programon keresztül indulnak a böngészőből a Műveletek nézet lépései, az alapos újratervezés és a teljes optimalizálás.
+
+| Kérdés | Válasz |
+| --- | --- |
+| Hogyan állítom le? | A Beállítások vagy a Műveletek nézet tetején: **A program leállítása**. Futó feladat közben nem állítható le. |
+| Leáll magától? | Igen, ha fél órán át egyetlen megnyitott órarend sem volt a böngészőben. Futó feladat közben soha. |
+| Mi történik, ha leállt? | Az órarend továbbra is nézhető és szerkeszthető, csak a saját gépen futó gombok nem működnek („Nincs kapcsolat”). Az asztali ikon újra elindítja. |
+| Mi van, ha újra az ikonra kattintok? | Nem indul második példány: a már futó program nyitja meg az órarendet. Frissítés után az ikon a régi változatot leállítja, és az újat indítja. |
+| Hol a napló? | `%LOCALAPPDATA%\levelezos_orarend\indito_naplo.txt`; hibajelentéshez ezt érdemes elküldeni. |
 
 Vadonatúj telepítésen, amikor még nincs órarend, a kitalált minta-órarend nyílik meg a Műveletek nézeten: innen hozható létre a munkafüzet, és innen tölthető be a saját félév.
 
@@ -339,7 +347,7 @@ A Beállítások nézetben négy indítógomb van, és két kérdés dönti el, 
 
 Ugyanez a táblázat a Beállítások nézet tetején is ott van, alatta a kapcsolat jelzésével és az eseti korlátozások felvételével.
 
-A két alapos gombhoz az `orarend.bat` fekete ablakának nyitva kell lennie. A Beállítások nézet tetején zöld „Kapcsolódva” jelzi, ha a program elérhető; „Nincs kapcsolat” esetén indítsd el újra az `orarend.bat` fájlt. A gomb mindent magával visz, amit a felületen beállítottál, fájlt menteni nem kell.
+A két alapos gombhoz a saját gépen futó programnak futnia kell (asztali ikon, `orarend.bat`). A Beállítások nézet tetején zöld „Kapcsolódva” jelzi, ha a program elérhető; „Nincs kapcsolat” esetén indítsd el újra az `orarend.bat` fájlt. A gomb mindent magával visz, amit a felületen beállítottál, fájlt menteni nem kell.
 
 ### Ha közbejön valami: eseti korlátozás és újratervezés
 
@@ -372,7 +380,7 @@ Mindkét optimalizáló változat a mostani órarendből indul, a kemény felté
 
 Minden szempont csúszkájának öt fokozata van: nem számít, kevésbé fontos, fontos (alapérték), nagyon fontos, a legfontosabb. A szempontok: kevesebb tanítási nap az évfolyamoknak, ne legyenek túl hosszú napok, tömör napok kevés lyukasórával, kevesebb tanítási nap az oktatóknak, több teljesen szabad hétvége, az online arány kövesse a célt. Egy szempont erősítése a többi rovására megy; hogy mit hozott a változtatás, azt a futás utáni „Előtte / Utána” táblázat mutatja. A beállítást a gyors és az alapos változat egyformán használja, és újratöltés után is megmarad.
 
-Az alapos futás állása a böngészőben és a fekete ablakban is látszik, és megszakítható; a megszakított futásnak nincs részeredménye. Az időkeret percben állítható, hosszabb idő általában jobb eredményt ad. A végén az új órarend az `eredmeny\ÉÉÉÉ-HH-NN_ÓÓPP` mappába kerül:
+Az alapos futás állása a böngészőben látszik, és megszakítható; a megszakított futásnak nincs részeredménye. Az időkeret percben állítható, hosszabb idő általában jobb eredményt ad. A végén az új órarend az `eredmeny\ÉÉÉÉ-HH-NN_ÓÓPP` mappába kerül:
 
 | Fájl | Tartalom |
 | --- | --- |
@@ -478,7 +486,7 @@ Valódi adatot tartalmazó fájlt ne tölts fel a GitHubra; hibajelentéshez e-m
 
 | Mit látsz | Ok | Teendő |
 | --- | --- | --- |
-| „Nincs kapcsolat” a Beállítások nézet tetején | Az `orarend.bat` fekete ablaka nincs nyitva | Indítsd el újra az `orarend.bat` fájlt, majd „Újra keresem”. |
+| „Nincs kapcsolat” a Beállítások nézet tetején | A saját gépen futó program nem fut (leállítottad, vagy fél óra tétlenség után magától leállt) | Indítsd el újra az asztali ikonnal (`orarend.bat`), majd „Újra keresem”. |
 | „A program nem tud írni ebbe a fájlba” | A megnevezett fájl nyitva van, jellemzően Excelben | Zárd be ott, és indítsd újra a lépést. Semmi sem veszett el. |
 | „Váratlan hiba történt” | Programhiba | A részletek a `hibanaplo.txt` fájlban vannak; küldd el a karbantartónak. A lépés megismételhető, az adatok épek. |
 | A `betolt.bat` hibákat sorol fel | Elírás a munkafüzetben | Javítsd a megnevezett cellát, és indítsd újra. A program addig semmit sem változtat. |
@@ -494,7 +502,7 @@ Valódi adatot tartalmazó fájlt ne tölts fel a GitHubra; hibajelentéshez e-m
 | Eltűntek a kézi módosítások | Másik böngészőben, másik gépen vagy másik órarendfájlban vagy | Nyisd meg ugyanazt a fájlt ugyanabban a böngészőben, vagy töltsd be a mentett módosításfájlt. |
 | Az új ablak nem nyílik meg | A böngésző letiltotta a felugró ablakot | Nyisd meg kézzel ugyanazt az oldalt egy másik ablakban. |
 
-Hibajelentéshez sokat segít: képernyőkép a böngészőről, a fekete ablak utolsó sorai, és az `eredmeny` mappa érintett almappájának neve.
+Hibajelentéshez sokat segít: képernyőkép a böngészőről, a program üzenete a gomb alatt (vagy az `indito_naplo.txt`), és az `eredmeny` mappa érintett almappájának neve.
 
 ### Ismert korlátok
 
