@@ -69,6 +69,8 @@ Közzététel egy lépésben
        <KÉPZÉS>_<félév>.xlsx       képzésenként egy munkafüzet, évfolyamonként egy lap (rács, online/személyes sor,
                                    tárgylista, teremkód), kézzel tovább szerkeszthető
        oktatok_orarendje.xlsx      oktatónként egy lap
+       oktatoi_naptarak\           oktatónként egy naptárfájl (.ics): az oktató megnyitja, és az Outlook vagy a
+                                   Google Naptár felveszi az összes óráját
        neptun_rogzites.xlsx        kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez,
                                    "Rögzítve" oszloppal a kipipáláshoz, és kurzusonkénti összesítő
        pdf\                        ugyanezek PDF-ben (fekvő A4, laponként egy oldal), a kari oldalra feltölthetően

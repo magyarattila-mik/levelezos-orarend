@@ -11,6 +11,7 @@ Kimenet: kozzetetel\\<időbélyeg>\\
   <KÉPZÉS>_<félév>.xlsx       képzésenként egy munkafüzet, évfolyamonként egy lap: rács, forma-sor, tárgylista, teremkód
   oktatok_orarendje.xlsx      oktatónként egy lap
   neptun_rogzites.xlsx        kurzusonként az alkalmak (dátum, időpont, terem), a Neptunba kézzel rögzítéshez
+  oktatoi_naptarak\\           oktatónként egy naptárfájl (.ics): megnyitva az Outlook vagy a Google Naptár felveszi az órákat
   pdf\\                        ugyanezek PDF-ben, fekvő A4, laponként egy oldal (a reportlab csomag kell hozzá)
   OSSZEFOGLALO.txt            mi készült, miből, és mire kell figyelni (figyelmeztetések)
 
@@ -403,6 +404,57 @@ def pdf(lapok, path):
     cv.save()
 
 
+# ---------------------------------------------------------------- oktatói naptárfájlok (.ics)
+ICS_TZ = ['BEGIN:VTIMEZONE', 'TZID:Europe/Budapest', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19700329T020000',
+          'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT', 'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19701025T030000',
+          'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD', 'END:VTIMEZONE']
+
+
+def fajlnev(s):
+    return re.sub(r'[^A-Za-z0-9]+', '_', ekezet_nelkul(s)).strip('_') or 'orarend'
+
+
+def ics(P, items, cim, felev, most=None):
+    """Egy oktató alkalmai iCalendar-szövegként (budapesti idő, időzóna-leírással). Az azonosító (UID) képzése megegyezik a böngészőével (icsText),
+    így a módosított órarend újbóli betöltése a legtöbb naptárban a régi bejegyzést frissíti."""
+    q = lambda t: str(t or '').replace('\\', '\\\\').replace(';', '\\;').replace(',', '\\,').replace('\r\n', '\\n').replace('\n', '\\n')
+    hm = lambda x: '%02d%02d00' % tuple(map(int, x.split(':')))
+    st = (most or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y%m%dT%H%M%SZ'); sorsz = collections.Counter()
+    out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Levelezos orarend//HU', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + q(cim), 'X-WR-TIMEZONE:Europe/Budapest'] + ICS_TZ
+    for s in sorted(items, key=lambda s: (s['d'], s['t'])):
+        dt = P['dates'][s['d']].replace('-', ''); kulcs = '-'.join([P['dates'][0], s['code'], s['mono'], '+'.join(s['cohs'])]); sorsz[kulcs] += 1
+        hely = (s.get('room') or 'személyes, terem később') if s['m'] else 'online (Teams)'
+        leiras = ['Évfolyamok: ' + ', '.join(s['cohs']), '' if taj(s) else 'Tárgykód: ' + s['code'], 'Oktató: ' + s['teacher'], 'Forma: ' + ('személyes' if s['m'] else 'online'),
+                  f"{s['len']} tanóra" + (', zárthelyi' if s.get('zh') else ''), f'{felev}, levelező tagozat']
+        out += ['BEGIN:VEVENT', 'UID:' + fajlnev(f'{kulcs}-{sorsz[kulcs]}') + '@levelezos-orarend', 'DTSTAMP:' + st,
+                f"DTSTART;TZID=Europe/Budapest:{dt}T{hm(P['slots'][s['t']])}", f"DTEND;TZID=Europe/Budapest:{dt}T{hm(savveg(P['slots'], s['t'] + s['len'] - 1))}",
+                'SUMMARY:' + q(s['name'] + (' (ZH)' if s.get('zh') else '')), 'LOCATION:' + q(hely), 'DESCRIPTION:' + q('\n'.join(x for x in leiras if x)), 'END:VEVENT']
+    out.append('END:VCALENDAR')
+
+    def tor(l):      # egy sor legfeljebb 75 bájt (UTF-8); a folytatósor szóközzel kezdődik
+        r, cur, n = [], '', 0
+        for ch in l:
+            b = len(ch.encode('utf-8'))
+            if n + b > (74 if r else 75): r.append(cur); cur, n = '', 0
+            cur += ch; n += b
+        return '\r\n '.join(r + [cur])
+    return '\r\n'.join(tor(l) for l in out) + '\r\n'
+
+
+def naptarak(P, S, B, mappa):
+    """Oktatónként egy .ics fájl a mappába. Visszaad: a fájlnevek listája."""
+    by = collections.defaultdict(list)
+    for s in S: by[s['mono']].append(s)
+    os.makedirs(mappa, exist_ok=True); nevek = []
+    for mono in sorted(by, key=lambda m: ekezet_nelkul(by[m][0]['teacher']).lower()):
+        nev = fajlnev(by[mono][0]['teacher'])
+        if nev + '.ics' in nevek: nev += '_' + fajlnev(mono)
+        with open(os.path.join(mappa, nev + '.ics'), 'w', encoding='utf-8', newline='') as f:
+            f.write(ics(P, by[mono], f"Levelezős órarend – {by[mono][0]['teacher']} ({B['felev']})", B['felev']))
+        nevek.append(nev + '.ics')
+    return nevek
+
+
 # ---------------------------------------------------------------- a csomag
 def csomag(P, S, ki, B, leiras='', log=print):
     """Elkészíti a közzétételi csomagot a ki mappába. Visszaad: dict(fajlok, figyelmeztetesek, pdf_hiany)."""
@@ -416,16 +468,17 @@ def csomag(P, S, ki, B, leiras='', log=print):
     excel(okt, os.path.join(ki, 'oktatok_orarendje.xlsx'), colw=27, rowh=62); fajlok.append('oktatok_orarendje.xlsx')
     if not hiany: pdf(okt, os.path.join(ki, 'pdf', 'oktatok_orarendje.pdf')); fajlok.append('pdf/oktatok_orarendje.pdf')
     nk = neptun(P, S, B, os.path.join(ki, 'neptun_rogzites.xlsx')); fajlok.append('neptun_rogzites.xlsx')
+    ics_nevek = naptarak(P, S, B, os.path.join(ki, 'oktatoi_naptarak'))
     minta = P.get('keszlet') == 'minta'
     sor = (['MINTA-ADATOK: kitalált oktatók, tárgyak és termek. Ez NEM a valódi félév órarendje.', ''] if minta else []) + [
         f"Közzétételi csomag – {B['felev']} – készült: {datetime.datetime.now():%Y-%m-%d %H:%M}", f'Forrás: {leiras}', '',
         f'{len(S)} alkalom, {sum(len(v) for v in kepz.values())} évfolyam {len(kepz)} képzésben, {len(okt)} oktató, {nk} kurzus a Neptun-listában.', '',
-        'Fájlok:'] + ['  ' + f for f in fajlok] + ['']
+        'Fájlok:'] + ['  ' + f for f in fajlok] + [f'  oktatoi_naptarak\\ ({len(ics_nevek)} naptárfájl, oktatónként egy: az oktató megnyitja, és az Outlook vagy a Google Naptár felveszi az óráit)', '']
     if hiany: sor += [f'PDF NEM KÉSZÜLT: {hiany}.', '']
     sor += ([f'Figyelmeztetések ({len(warn)}):'] + ['  - ' + w for w in warn]) if warn else ['Figyelmeztetés nincs.']
     sor += ['', 'A feliratok (félév, képzések teljes neve, hetek megjegyzései, teremkódok) a beallitasok\\kozzetetel.json fájlban írhatók át.']
     with open(os.path.join(ki, 'OSSZEFOGLALO.txt'), 'w', encoding='utf-8-sig', newline='\r\n') as f: f.write('\n'.join(sor) + '\n')
-    return dict(fajlok=fajlok, figyelmeztetesek=warn, pdf_hiany=hiany)
+    return dict(fajlok=fajlok, naptarak=ics_nevek, figyelmeztetesek=warn, pdf_hiany=hiany)
 
 
 def main():
@@ -446,7 +499,7 @@ def main():
     stamp = ('MINTA_' if minta else '') + datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S'); ki = a.ki or os.path.join(ROOT, 'kozzetetel', stamp)
     r = csomag(P, S, ki, B, leiras)
     if os.path.isdir(forras) and os.path.exists(os.path.join(forras, 'orarend-bongeszo.html')): shutil.copyfile(os.path.join(forras, 'orarend-bongeszo.html'), os.path.join(ki, 'orarend-bongeszo.html'))
-    print(f"\nElkészült {len(r['fajlok'])} fájl: {ki}")
+    print(f"\nElkészült {len(r['fajlok'])} fájl és {len(r['naptarak'])} oktatói naptárfájl: {ki}")
     if r['pdf_hiany']: print(f"FIGYELEM: PDF nem készült, mert {r['pdf_hiany']}.")
     print(f"Figyelmeztetés: {len(r['figyelmeztetesek'])}" + (' (részletek: OSSZEFOGLALO.txt)' if r['figyelmeztetesek'] else ''))
     for w in r['figyelmeztetesek'][:12]: print('  - ' + w)
