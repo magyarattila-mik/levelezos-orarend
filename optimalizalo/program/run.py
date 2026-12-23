@@ -134,7 +134,7 @@ def main():
         import shutil; shutil.copyfile(os.path.join(out, 'megoldas.json'), os.path.join(DATA, 'megoldas.json'))
     html = os.path.join(out, 'orarend-bongeszo.html')
     build(ses, os.path.join(out, 'megoldas.json'), os.path.join(DATA, 'bea_occ.json'), os.path.join(ADATOK, 'template.html'), html, 'helyi-' + stamp, cfg)
-    print(f"\nKemény hiba: {len(Z['hibak'])}   évfolyam-nap: {Z['evfolyam_nap']}   oktatói nap: {Z['oktatoi_nap']}   lyukasóra: {Z['lyukasora']}   8 óránál hosszabb nap: {Z['hosszu_nap']}")
+    print(f"\nKemény hiba: {len(Z['hibak'])}   évfolyam-nap: {Z['evfolyam_nap']}   évfolyam-hétvége: {Z['evfolyam_hetvege']}   oktatói nap: {Z['oktatoi_nap']}   lyukasóra: {Z['lyukasora']}   8 óránál hosszabb nap: {Z['hosszu_nap']}")
     for e in Z['hibak'][:15]: print('  HIBA:', ' | '.join(e))
     if relaxed: print(f"Figyelem: az oktatói péntek/szombat igény puha feltétel volt, {Z['napigeny']} alkalom nem a kért napra került.")
     if P.get('keszlet') == 'minta': print('\n' + MINTA_SAV)

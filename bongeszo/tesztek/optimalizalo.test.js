@@ -9,6 +9,11 @@ const { url, launch, sleep, ok, vege } = require('./kozos');
   ok('a kiinduló minta-órarend hibátlan', base.hard === 0, base);
   const run = async secs => { await p.evaluate(s => { S.opt.secs = s; runOpt() }, secs); await sleep(500); await p.waitForFunction(() => !optRun, { timeout: secs * 1000 + 60000 });
     return p.evaluate(() => lastRun && (lastRun.error ? { error: lastRun.error } : { init: Math.round(lastRun.init), best: Math.round(lastRun.best), moved: lastRun.moved, hard: lastRun.after.hard })); };
+  // hétvége-szempont: a célfüggvényben minden évfolyam minden használt hétvégéje a súlyát éri (ugyanaz, mint a solve.py-ban)
+  const wk = await p.evaluate(() => { const init = w => { const o = S.opt.wkend; S.opt.wkend = w; const z = makeOptimizer(buildProblem('full')); const e = z.start(); S.opt.wkend = o; return e ? null : z.info().init };
+    return { d: init(40) - init(0), n: analyze('opt').M.cohWk, def: OPTDEF.wkend, day: OPTDEF.day } });
+  ok('hétvége-szempont: a célérték évfolyam-hétvégénként a súllyal nő', wk.n > 0 && Math.abs(wk.d - 40 * wk.n) < 1e-6, wk);
+  ok('a hétvége súlya alapból be van kapcsolva, és kisebb a tanítási napénál', wk.def > 0 && wk.def < wk.day, wk);
   let r = await run(8);
   ok('sima futás: nem romlik a célérték, nincs kemény hiba', !r.error && r.best <= r.init && r.hard === 0, r);
   await p.evaluate(() => undoLast());

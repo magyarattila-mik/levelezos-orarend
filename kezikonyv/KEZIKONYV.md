@@ -399,8 +399,9 @@ Mindkét optimalizáló változat a mostani órarendből indul, a kemény felté
 | Minél kevesebb tanítási nap | A lehető legkevesebbszer kelljen bejönni; cserébe a napok hosszabbak lehetnek. |
 | Rövidebb napok | Egyik nap se legyen hosszú és lyukas; cserébe több tanítási nap lehet. |
 | Oktatóknak kedvezőbb | Az oktatók órái kevesebb napra tömörülnek; az évfolyamok napjainak száma kicsit nőhet. |
+| Több szabad hétvége | A péntek és a szombat együtt mozog, hogy több hétvége maradjon teljesen szabad; cserébe a tanítási napok száma kicsit nőhet. |
 
-Minden szempont csúszkájának öt fokozata van: nem számít, kevésbé fontos, fontos (alapérték), nagyon fontos, a legfontosabb. A szempontok: kevesebb tanítási nap az évfolyamoknak, ne legyenek túl hosszú napok, tömör napok kevés lyukasórával, kevesebb tanítási nap az oktatóknak, az online arány kövesse a célt. Egy szempont erősítése a többi rovására megy; hogy mit hozott a változtatás, azt a futás utáni „Előtte / Utána” táblázat mutatja. A beállítást a gyors és az alapos változat egyformán használja, és újratöltés után is megmarad.
+Minden szempont csúszkájának öt fokozata van: nem számít, kevésbé fontos, fontos (alapérték), nagyon fontos, a legfontosabb. A szempontok: kevesebb tanítási nap az évfolyamoknak, ne legyenek túl hosszú napok, tömör napok kevés lyukasórával, kevesebb tanítási nap az oktatóknak, több teljesen szabad hétvége, az online arány kövesse a célt. Egy szempont erősítése a többi rovására megy; hogy mit hozott a változtatás, azt a futás utáni „Előtte / Utána” táblázat mutatja. A beállítást a gyors és az alapos változat egyformán használja, és újratöltés után is megmarad.
 
 Az alapos futás állása a böngészőben látszik, és megszakítható; a megszakított futásnak nincs részeredménye. Az időkeret percben állítható, hosszabb idő általában jobb eredményt ad. A végén az új órarend az `eredmeny\ÉÉÉÉ-HH-NN_ÓÓPP` mappába kerül:
 
@@ -451,11 +452,14 @@ A „Haladó: a célfüggvény súlyai” rész alapból össze van csukva. Ugya
 | 8 tanóra feletti óra | 5 | Minden tanóra, amellyel egy nap túllépi a 8 tanórát. |
 | 10 tanóra feletti óra | 25 | További pótdíj a 10 tanóra feletti órákért. |
 | Oktatói nap | 15 | Minden nap, amikor egy oktatónak órája van. |
+| Hétvége | 60 | Minden hétvége, amelyen egy évfolyamnak van órája. Ettől a péntek és a szombat együtt mozog, és több teljesen szabad hétvége marad. Amíg kisebb a tanítási nap súlyánál, a napok száma emiatt nem nő; 0 kikapcsolja. |
 | Ugyanaz a tárgy egy hétvégén | 8 | Ha egy tárgy két egymást követő alkalma ugyanannak a hétvégének a péntekére és szombatjára esik. |
 | Kötelező tárgy pénteken | 2 | Enyhe terelés: a kötelező tárgyak lehetőleg szombatra kerüljenek. |
 | Eltérés az online célaránytól | 2 | Évfolyamonként minden tanóra eltérés a célaránytól. |
 | Oktatói napigény megsértése | 150 | Csak akkor számít, ha a napigény nem kemény feltétel. |
 | Online célarány (%) | 50 | Célérték, nem korlát. |
+
+Az Áttekintés „Évfolyam-hétvége” mutatója azt számolja, összesen hány hétvégén van órája az évfolyamoknak; minél kisebb, annál több a szabad hétvége.
 
 Ha rövidebb napokat szeretnél akár több tanítási nap árán is, válaszd a „Rövidebb napok” előbeállítást. Az **Alapértékek visszaállítása** gomb mindent visszatesz.
 
