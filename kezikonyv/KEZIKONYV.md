@@ -1,7 +1,7 @@
 <!-- kezikonyv-verzio: v0.13.0 -->
 # Levelezős órarend – felhasználói kézikönyv
 
-A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.2 kiadás szerint.
+A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.13.0 kiadás szerint.
 
 ## Áttekintés
 
@@ -138,7 +138,7 @@ Minden lapon az első sor melletti megjegyzés leírja a formátumot.
 | Évfolyamok | Évfolyam, Létszám, Telephely, Napszabály, Szakfelelős, Szaktájékoztató | Telephely: Veszprém (üresen is az), Zalaegerszeg vagy Nagykanizsa. Napszabály: „kötelező: szombat” (MSc), „csak péntek” (tanárképzés), egyébként nincs. |
 | Termek | Terem, Férőhely, Típus, Telephely | Típus: előadó, gépterem vagy speciális. Összenyitható terem külön sorban, + jellel (`A227+A228`), az együttes férőhellyel; a részei is maradjanak külön sorban. |
 | Oktatók | Monogram, Név, Nem ér rá | A tiltott napok `ÉÉÉÉ-HH-NN` alakban, vesszővel elválasztva. |
-| Tárgyak | Kód, Tárgy, Rövid név, Oktató, Évfolyamok, Órabontás, Forma, Terem, Napigény, Rögzített napok, Legkorábbi kezdés, további tájékoztató oszlopok | Egy sor egy tárgy egy oktatóval. |
+| Tárgyak | Kód, Tárgy, Rövid név, Oktató, Évfolyamok, Órabontás, Forma, Terem, Napigény, Rögzített napok, Legkorábbi kezdés, további tájékoztató oszlopok, Létszámkeret | Egy sor egy tárgy egy oktatóval. |
 
 A Tárgyak lap legfontosabb oszlopai:
 
@@ -150,6 +150,7 @@ A Tárgyak lap legfontosabb oszlopai:
 | Terem | előadó, gépterem vagy egy terem neve | Speciális labort csak a név szerint kérő tárgy kap. |
 | Napigény | bármelyik, péntek, szombat | Az oktató kérése. |
 | Rögzített napok | `2027-02-19; ; 2027-04-09` | Alkalmanként, pontosvesszővel; az üres hely szabadon tervezhető. |
+| Létszámkeret | 24 | Nem kötelező: a meghirdetett kurzus maximális létszáma. Ha kisebb az évfolyamok együttes létszámánál, a teremválasztás és a férőhely-ellenőrzés ezzel számol. Régi munkafüzetben az O oszlop fejlécébe írd be. |
 
 **Időpont nélküli (e-learning) tárgy.** Írd a Forma oszlopba, hogy „e-learning”, az Órabontásba pedig az összes óraszámot (például 18). A tárgy nem kap órarendi alkalmat, de szerepel a közzétett Excel- és PDF-órarend tárgylistájában és a hallgatói HTML-órarendben. Az oktatói igényűrlapra nem kerül rá. Ha a munkafüzetben csak ilyen tárgy változott, a betöltés a kész órarendhez nem nyúl.
 

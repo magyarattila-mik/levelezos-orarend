@@ -110,6 +110,8 @@ Közzététel egy lépésben
        Oktatók     monogram, név, tiltott napok
        Tárgyak     tárgy, oktató, évfolyamok típussal (MI BSc 2:K; PI BSc 2:KV), órabontás (6+6+4ZH),
                    forma, terem, napigény, rögzített napok
+                   létszámkeret (nem kötelező): a meghirdetett kurzus maximális létszáma; ha kisebb az évfolyamok
+                   együttes létszámánál, a teremválasztás és a férőhely-ellenőrzés ezzel számol
                    időpont nélküli (e-learning) tárgy: a Forma oszlopba "e-learning", az Órabontásba az összes
                    óraszám (például 18); órarendi alkalmat nem kap, de a közzétett órarendek tárgylistájában
                    szerepel, az oktatói igénybekérő űrlapon nem
