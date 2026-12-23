@@ -1,4 +1,4 @@
-<!-- kezikonyv-verzio: v0.11.2 -->
+<!-- kezikonyv-verzio: v0.12.0 -->
 # Levelezős órarend – felhasználói kézikönyv
 
 A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.2 kiadás szerint.
@@ -16,13 +16,32 @@ Az órarend mindig a saját gépeden marad. A program a GitHubról csak a friss�
 
 ### Egy félév menete
 
+A v0.12.0 óta a félév lépései a böngészőből, a **Műveletek** nézet gombjaival indíthatók; a program mappájában lévő indítófájlokra (`.bat`) a mindennapi munkához nincs szükség. Csak a telepítés és a frissítés maradt indítófájl.
+
 1. **Telepítés vagy frissítés.** Új gépen `telepit.bat`, meglévőn `frissit.bat`. Részletek: Telepítés, indítás, frissítés.
-2. **Oktatói igények bekérése.** Az `igeny_urlap.bat` űrlapot készít az oktatóknak, az `igeny_begyujt.bat` a válaszokat beírja a munkafüzetbe.
-3. **A félév adatai.** A `felev_adatok.xlsx` munkafüzet öt lapja: naptár, évfolyamok, termek, oktatók, tárgyak.
-4. **Betöltés és első órarend.** A `betolt.bat` ellenőrzi a munkafüzetet, elkészíti az első órarendet, és megnyitja a böngészőben.
+2. **A félév adatai.** A `felev_adatok.xlsx` munkafüzet öt lapja: naptár, évfolyamok, termek, oktatók, tárgyak. A Műveletek nézetből nyitható meg.
+3. **Oktatói igények bekérése.** A Műveletek nézet űrlapot készít az oktatóknak, majd a válaszokat beírja a munkafüzetbe.
+4. **Betöltés és első órarend.** A Műveletek nézet „Félév betöltése a munkafüzetből” gombja ellenőrzi a munkafüzetet, és elkészíti az első órarendet.
 5. **Finomítás.** Ellenőrzés, kézi áthelyezés, rögzítés, majd gyors rendrakás vagy teljes optimalizálás.
-6. **Közzététel.** A `kozzetesz.bat` egy lépésben elkészíti a képzésenkénti Excel- és PDF-órarendet, az oktatói órarendet és a Neptun-rögzítési listát.
+6. **Közzététel.** A Műveletek nézet egy kattintással elkészíti a képzésenkénti Excel- és PDF-órarendet, az oktatói órarendet és a Neptun-rögzítési listát.
 7. **Változások a félév közben.** Eseti korlátozás és újratervezés, utána kész hallgatói és oktatói értesítők, Neptun-lista.
+
+### A Műveletek nézet
+
+A Műveletek nézet sorban mutatja a félév lépéseit. Minden lépésnél látszik, hol tart (megvan-e a munkafüzet, mikor készült utoljára az űrlap, hány válasz érkezett, mikor volt a betöltés és a legutóbbi közzététel), és a lépés innen indítható.
+
+| Lépés | Gomb | Mi történik |
+| --- | --- | --- |
+| 1. A félév adatai | Munkafüzet megnyitása | A `felev_adatok.xlsx` megnyílik az Excelben. Ha még nincs munkafüzet: „Munkafüzet létrehozása a mintából”. |
+| 2. Oktatói igények bekérése | Igényűrlap készítése | A megadott határidővel és visszaküldési címmel elkészül az űrlap; a mappája megnyitható. |
+| 3. A válaszok begyűjtése | Igények begyűjtése a munkafüzetbe | A válaszok mappájának fájljai bekerülnek a munkafüzetbe; a jelentés a gomb alatt olvasható. |
+| 4. A félév betöltése | Félév betöltése a munkafüzetből | Ellenőrzés; ha kész órarendet érint, előbb megmutatja, mi fog változni, és megerősítést kér; utána elkészül az órarend, és megnyitható. |
+| 5. Az órarend alakítása | (hivatkozások) | Az Ellenőrzés, az Igények és a Beállítások nézetre mutat. |
+| 6. Közzététel | Közzétételi csomag készítése | A megnyitott órarendből, a kézi módosításokkal együtt készül a csomag; a mappája megnyitható. |
+
+A gombok a saját gépen futó programmal dolgoznak, ezért az órarendet az asztali parancsikonnal (`orarend.bat`) nyisd meg, és a fekete ablakot hagyd nyitva. Kapcsolat nélkül a nézet ezt jelzi, és a gombok nem nyomhatók. Egyszerre egy feladat futhat; a futó feladat a „Megszakítás” gombbal leállítható. Ha egy lépés hibát talál (például hibás a munkafüzet, vagy nyitva van az Excelben), a program üzenete a gomb alatt jelenik meg, és semmi sem változik.
+
+A program frissítése nem innen történik: arra továbbra is a `frissit.bat` való.
 
 ### Hol találsz segítséget a programban
 
@@ -51,7 +70,9 @@ Meglévő telepítést és adatot a telepítő nem ír felül, és megszakadás 
 
 Kattints duplán az asztali „Levelezos orarend” parancsikonra vagy a program mappájában az `orarend.bat` fájlra. Megnyílik a böngészőben a legutóbbi órarend, mellette pedig nyitva marad egy fekete ablak.
 
-A fekete ablakot hagyd nyitva, amíg dolgozol: ezen keresztül indul a böngészőből az alapos újratervezés és a teljes optimalizálás. Ha bezárod, az órarend továbbra is nézhető és szerkeszthető, csak a két alapos gomb nem működik.
+A fekete ablakot hagyd nyitva, amíg dolgozol: ezen keresztül indulnak a böngészőből a Műveletek nézet lépései, az alapos újratervezés és a teljes optimalizálás. Ha bezárod, az órarend továbbra is nézhető és szerkeszthető, csak ezek a gombok nem működnek.
+
+Vadonatúj telepítésen, amikor még nincs órarend, a kitalált minta-órarend nyílik meg a Műveletek nézeten: innen hozható létre a munkafüzet, és innen tölthető be a saját félév.
 
 ### Frissítés
 
@@ -75,9 +96,10 @@ Internet nélküli gépen kérd el a legújabb `helyi_optimalizalo-vX.Y.Z.zip` f
 | Fájl vagy mappa | Mire való |
 | --- | --- |
 | `orarend.bat` | Az órarend megnyitása a böngészőben; a mindennapi indító |
-| `betolt.bat`, `felev_adatok.xlsx` | A félév adatainak betöltése és a hozzá tartozó munkafüzet |
-| `igeny_urlap.bat`, `igeny_begyujt.bat` | Oktatói igénybekérő űrlap készítése, a válaszok betöltése a munkafüzetbe |
-| `kozzetesz.bat` | Közzétételi csomag készítése |
+| `felev_adatok.xlsx` | A félév munkafüzete |
+| `betolt.bat` | A félév betöltése böngészős gomb nélkül (ugyanaz, mint a Műveletek nézet 4. lépése) |
+| `igeny_urlap.bat`, `igeny_begyujt.bat` | Oktatói igénybekérő űrlap készítése, a válaszok betöltése a munkafüzetbe, böngészős gomb nélkül |
+| `kozzetesz.bat` | Közzétételi csomag készítése böngészős gomb nélkül |
 | `futtat.bat`, `ujratervez.bat` | Teljes optimalizálás és alapos újratervezés böngészős gomb nélkül |
 | `minta_futtat.bat` | Kipróbálás kitalált adatokkal |
 | `telepit.bat`, `frissit.bat` | Telepítés, a futtatási környezet rendbetétele, frissítés |
@@ -128,18 +150,18 @@ A Tárgyak lap legfontosabb oszlopai:
 Az oktatók egy internet nélkül is megnyitható űrlapon adják meg az igényeiket, a válaszokat a program írja be a munkafüzetbe.
 
 1. A Tárgyak lapon legyen ott minden tárgy az oktatójával és az évfolyamaival; az Órabontás oszlopba elég az összóraszám (például 16). Az Évfolyamok lapon állítsd be a telephelyet és a napszabályt.
-2. Indítsd el az `igeny_urlap.bat` fájlt. Elkészül az `igenyek\kikuldes\igenyurlap.html`: ezt az egy fájlt küldd el az oktatóknak e-mailben. Az oktató kiválasztja benne a nevét.
+2. A Műveletek nézet 2. lépésénél írd be a határidőt és a visszaküldési címet, majd nyomd meg az **Igényűrlap készítése** gombot (vagy indítsd el az `igeny_urlap.bat` fájlt). Elkészül az `igenyek\kikuldes\igenyurlap.html`: ezt az egy fájlt küldd el az oktatóknak e-mailben. Az oktató kiválasztja benne a nevét.
 3. Az űrlap kitöltés közben ellenőrzi a szabályokat, és hibásan nem menthető. Az oktató egy `igeny_MONOGRAM.json` fájlt kap, ezt küldi vissza.
-4. A visszakapott fájlokat tedd az `igenyek\valaszok` mappába, és indítsd el az `igeny_begyujt.bat` fájlt.
+4. A visszakapott fájlokat tedd az `igenyek\valaszok` mappába (a Műveletek nézetből megnyitható), és nyomd meg az **Igények begyűjtése a munkafüzetbe** gombot (vagy indítsd el az `igeny_begyujt.bat` fájlt).
 5. A program újra ellenőrzi a válaszokat, beírja őket a Tárgyak és az Oktatók lapra, és jelentést ír: ki válaszolt, ki hiányzik, mely „csak személyes” igényekről kell dönteni, milyen megjegyzések érkeztek.
 
-A begyűjtés többször is futtatható; egy oktatótól a legutóbbi válasz számít, a munkafüzet előző állapota az `igenyek\mentes` mappába kerül. Határidő és visszaküldési cím az űrlapra írható: `igeny_urlap.bat "2027. augusztus 30. 9:00" "cím"`.
+A begyűjtés többször is futtatható; egy oktatótól a legutóbbi válasz számít, a munkafüzet előző állapota az `igenyek\mentes` mappába kerül. Határidő és visszaküldési cím az űrlapra írható, indítófájlból így: `igeny_urlap.bat "2027. augusztus 30. 9:00" "cím"`.
 
 Az űrlap által ellenőrzött szabályok: legfeljebb 3 elfoglalt nap; az órabontás összege az óraszám; a ZH személyes; csak személyes forma indoklással kérhető; MSc kötelező tárgy szombaton; tanárképzés pénteken; terem csak a tárgy telephelyéről.
 
-### Betöltés: `betolt.bat`
+### Betöltés
 
-A `betolt.bat` a munkafüzetből elkészíti az adatkészletet és az órarendet, majd megnyitja a böngészőben.
+A Műveletek nézet **Félév betöltése a munkafüzetből** gombja (vagy a `betolt.bat`) a munkafüzetből elkészíti az adatkészletet és az órarendet. A böngészőből indítva a megerősítést a nézet kéri, a végén pedig „Az új órarend megnyitása” gomb jelenik meg; az utána induló futás időkerete a Beállítások nézetben megadott érték.
 
 | Helyzet | Mit tesz a program |
 | --- | --- |
@@ -185,7 +207,8 @@ A képen az Évfolyam nézet látszik bekapcsolt szerkesztéssel, a kitalált mi
 |  | Igények | Tárgyanként az oktató kérése, és hogy az órarend teljesíti-e. Itt vehető fel új tárgy, és itt szerkeszthető az igény. |
 |  | Kézi módosítások | Az áthelyezett alkalmak, egyenként visszaállíthatók. |
 |  | Beállítások | Eseti korlátozások, a négy indítógomb, az optimalizáló súlyai. |
-| Közzététel | Közzététel óta változott | Eltérés a közzétett órarendtől, kész értesítők, Neptun-lista. |
+| A félév lépései és a közzététel | Műveletek | A félév lépései sorban, gombbal indítva: munkafüzet, igényűrlap, begyűjtés, betöltés, közzétételi csomag. |
+|  | Közzététel óta változott | Eltérés a közzétett órarendtől, kész értesítők, Neptun-lista. |
 | Súgó | Súgó | Beépített leírás és gyakori kérdések. |
 
 A v0.10.0-ban két nézet új nevet kapott: a korábbi „Módosítások” neve „Kézi módosítások”, a „Változások” neve „Közzététel óta változott”. A tartalmuk ugyanaz.
@@ -382,14 +405,14 @@ A Haladó rész alatti **Beállítások mentése fájlba** gomb az `orarend-beal
 
 ## Közzététel
 
-A közzétételi csomagot a `kozzetesz.bat` készíti el egy lépésben, a `kozzetetel\ÉÉÉÉ-HH-NN_ÓÓPPMM` mappába.
+A közzétételi csomag egy lépésben készül el a `kozzetetel\ÉÉÉÉ-HH-NN_ÓÓPPMM` mappába: a Műveletek nézet **Közzétételi csomag készítése** gombjával, vagy böngésző nélkül a `kozzetesz.bat` fájllal.
 
 ### A csomag elkészítése
 
 1. Nézd meg az Ellenőrzés nézetet: kemény hiba ne maradjon.
-2. Ha a böngészőben kézzel módosítottál az órarenden, nyomd meg a **Közzétételi csomag** gombot (a szerkesztősávon vagy a Beállítások nézetben). Ez az `orarend-kozzetetel.json` fájlba menti a mostani órarendet; a fájl maradhat a Letöltések mappában.
-3. Indítsd el a `kozzetesz.bat` fájlt. A program kiírja, miből dolgozik: a mentett közzétételi fájlból vagy a legutóbbi futás eredményéből, amelyik frissebb.
-4. Olvasd el az `OSSZEFOGLALO.txt` figyelmeztetéseit, és nézd át a kész fájlokat.
+2. A Műveletek nézet 6. lépésénél nyomd meg a **Közzétételi csomag készítése** gombot. A csomag a megnyitott órarendből készül, a kézi módosításokkal együtt; a nézet jelzi, ha az órarendben kemény hiba maradt.
+3. A gomb alatt megjelenik, hány fájl készült, és a figyelmeztetések listája; a csomag mappája innen megnyitható.
+4. Olvasd el a figyelmeztetéseket (az `OSSZEFOGLALO.txt` fájlban is benne vannak), és nézd át a kész fájlokat.
 5. A böngésző „Közzététel óta változott” nézetében nyomd meg a **Közzétett állapot rögzítése** gombot, és a letöltött `orarend-kozzetett-dátum.json` fájlt tedd el a közzétett órarend mellé.
 
 | A csomag része | Tartalom |
@@ -399,6 +422,8 @@ A közzétételi csomagot a `kozzetesz.bat` készíti el egy lépésben, a `kozz
 | `neptun_rogzites.xlsx` | Kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez, „Rögzítve” oszloppal a kipipáláshoz, és kurzusonkénti összesítő |
 | `pdf\` | Ugyanezek PDF-ben, fekvő A4, laponként egy oldal; a kari oldalra feltölthető |
 | `OSSZEFOGLALO.txt` | Mi készült, miből, és a figyelmeztetések: átfedés, terem nélküli óra, létszám nagyobb a teremnél |
+
+Böngészős gomb nélkül: a szerkesztősáv vagy a Beállítások nézet **Közzétételi csomag** gombja az `orarend-kozzetetel.json` fájlba menti a mostani órarendet (maradhat a Letöltések mappában), utána a `kozzetesz.bat` ebből vagy a legutóbbi futás eredményéből dolgozik, amelyik frissebb.
 
 A feliratok a `beallitasok\kozzetetel.json` fájlban írhatók át, amelyet az első futás hoz létre: a félév jele, a képzések teljes neve, a kieső hetek megjegyzése (például „Húsvét”), az első hét neve, egyedi teremkódok és a lap alján álló megjegyzés. Egy adott fájl vagy eredménymappa a `kozzetesz.bat` fájlra húzva is megadható.
 
