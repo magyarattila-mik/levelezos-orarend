@@ -38,7 +38,13 @@ Használat a böngészőből (ez az egyszerűbb út)
      magával visz (súlyok, eseti korlátozások, rögzítések, kézi módosítások, szerkesztett igények).
   3. A futás állása a böngészőben és a fekete ablakban is látszik, és megszakítható. A végén az "Az új órarend
      megnyitása" gomb megnyitja az eredményt; a korábbi órarend megmarad. Az eredmény mappája ugyanaz, mint lent.
-  Ha a Beállítások nézet tetején "Nincs kapcsolat" áll, a fekete ablak nincs nyitva: indítsd el újra az orarend.bat fájlt.
+  4. A Műveletek nézet sorban mutatja a félév lépéseit, és mindegyik innen, gombbal indítható, indítófájl nélkül:
+       a munkafüzet megnyitása (vagy létrehozása a mintából), az oktatói igényűrlap elkészítése, a válaszok begyűjtése,
+       a félév betöltése az első órarenddel, és a közzétételi csomag. A félév betöltése előtt a nézet megmutatja,
+       mi fog változni, és megerősítést kér. Az eredmény és a hozzá tartozó mappa a gomb alatt nyitható meg.
+     Vadonatúj telepítésen, amikor még nincs órarend, a kitalált minta-órarend nyílik meg ezen a nézeten.
+     A program frissítése nem innen megy: arra a frissit.bat való.
+  Ha a Beállítások vagy a Műveletek nézet tetején "Nincs kapcsolat" áll, a fekete ablak nincs nyitva: indítsd el újra az orarend.bat fájlt.
   A program csak erről a gépről és csak az így megnyitott órarendből érhető el, az internet felől nem.
   Kipróbálás kitalált adatokkal: minta_futtat.bat, majd parancssorból  orarend.bat minta
 
@@ -167,8 +173,9 @@ Tudnivalók
     mentsd újra a beállításokat: az a fájl már az új órarendet tartalmazza.
 
 A mappa tartalma
-  orarend.bat                  az órarend megnyitása a böngészőben; amíg az ablaka nyitva van, a teljes optimalizálás
-                               és az alapos újratervezés a böngészőből indítható
+  orarend.bat                  az órarend megnyitása a böngészőben; amíg az ablaka nyitva van, a böngészőből indítható
+                               a teljes optimalizálás, az alapos újratervezés és a Műveletek nézet minden lépése
+                               (igényűrlap, begyűjtés, félév betöltése, közzétételi csomag)
   futtat.bat, ujratervez.bat   a teljes optimalizálás és az alapos újratervezés indítása böngésző nélkül
   telepit.bat                  telepítés új gépre, illetve a futtatáshoz szükséges részek rendbetétele
   KEZIKONYV.pdf                felhasználói kézikönyv (a frissítés mindig az aktuálisra cseréli)

@@ -4,29 +4,42 @@
 
 A --proba csak kipróbálja, hogy a kiszolgáló elindul és válaszol ezen a gépen (automata teszthez), majd kilép.
 
-Az orarend.bat indítja. Amíg az ablaka nyitva van, a böngészős felület Beállítások nézetéből egy kattintással
-indítható a teljes optimalizálás és az alapos újratervezés (ugyanaz a program fut, mint a futtat.bat és az
-ujratervez.bat mögött: run.py). A felület a futás állását is innen kérdezi le, a végén pedig megnyitja az új órarendet.
+Az orarend.bat indítja. Amíg az ablaka nyitva van, a böngészős felületről egy kattintással indítható mindaz, amihez korábban
+külön indítófájl kellett: a Beállítások nézetből a teljes optimalizálás és az alapos újratervezés (run.py), a Műveletek
+nézetből az igényűrlap készítése és a válaszok begyűjtése (igeny.py), a félév betöltése (felev.py, majd run.py) és a
+közzétételi csomag (kozzetesz.py). A felület a futás állását is innen kérdezi le, a végén pedig megnyitja az eredményt.
+A program frissítése szándékosan nem innen megy: arra a frissit.bat való.
 
 Hogyan beszél a böngésző a programmal?
   Egy csak erről a gépről elérhető címen (127.0.0.1, véletlen kapu). A cím mellé az indító véletlen kulcsot ad a megnyitott
   lapnak (?ind=kapu.kulcs), amelyet a lap a böngésző helyi tárolójába tesz. Kulcs nélkül a program semmit sem tesz, és
-  weboldalról érkező kérésre nem válaszol: más gépről vagy egy idegen weblapról a futás nem indítható el.
+  weboldalról érkező kérésre nem válaszol: más gépről vagy egy idegen weblapról semmi sem indítható el.
+  A felület nem adhat meg sem parancsot, sem fájlnevet: csak az alábbi, névvel azonosított feladatok és helyek közül választhat.
 
 Végpontok (mind a kulccsal, az X-Orarend-Kulcs fejlécben):
-  GET  /allapot    fut-e éppen valami, hol tart, mi lett az utolsó futás eredménye
-  POST /indit      {mod: teljes|ujraterv, perc, minta, beallitas: a felület beállításai és mostani órarendje}
-  POST /leallit    a futó optimalizálás megszakítása (eredmény nélkül)
-  POST /mappa      a program mappájának megnyitása a fájlkezelőben
+  GET  /allapot       fut-e éppen valami, hol tart, mi lett az utolsó feladat eredménye; a félév helyzete (mi van már meg)
+  POST /indit         {mod: feladat, ...}  egyszerre egy feladat futhat
+                        teljes | ujraterv   {perc, minta, beallitas: a felület beállításai és mostani órarendje}
+                        kozzetesz           {orarend: a megnyitott órarend a kézi módosításokkal}
+                        igeny_urlap         {hatarido, kapcsolat}
+                        igeny_begyujt       {}
+                        betolt              {igen: a felhasználó megerősítette-e, perc, perc_ujraterv: az utána induló futás időkerete}
+  POST /leallit       a futó feladat megszakítása
+  POST /megnyit       {mit: mappa | munkafuzet | kikuldes | valaszok | jelentes | eredmeny | kozzetetel | kezikonyv}
+  POST /uj_munkafuzet a minta-munkafüzet másolata felev_adatok.xlsx néven, ha még nincs munkafüzet
+  POST /mappa         a program mappájának megnyitása (a korábbi felületek hívják így)
 """
-import collections, glob, http.server, json, os, pathlib, secrets, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
+import collections, glob, http.server, json, os, pathlib, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 SAJAT = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.join(os.path.expanduser('~'), '.cache'), 'levelezos_orarend')
 JELZO = os.path.join(SAJAT, 'indito.json')      # a futó indító címe és kulcsa: a második indítás ebből találja meg az elsőt
 NEV = 'levelezos-orarend-indito'
 MAX_TEST = 20 * 1024 * 1024
-MODOK = {'teljes': 'teljes optimalizálás', 'ujraterv': 'alapos újratervezés'}
+MODOK = {'teljes': 'teljes optimalizálás', 'ujraterv': 'alapos újratervezés', 'kozzetesz': 'közzétételi csomag',
+         'igeny_urlap': 'igényűrlap készítése', 'igeny_begyujt': 'igények begyűjtése', 'betolt': 'félév betöltése'}
+MUNKAFUZET = os.path.join(ROOT, 'felev_adatok.xlsx'); IGENYEK = os.path.join(ROOT, 'igenyek')
+KERDES = 5      # felev.py betolt --csak-kerdes: megerősítés kell, semmi sem változott
 
 
 def verzio():
@@ -41,81 +54,221 @@ def legfrissebb_html(minta=False):
     return max(fs, key=os.path.getmtime) if fs else None
 
 
-def lap_cime(html, kapu, kulcs):
-    return pathlib.Path(html).resolve().as_uri() + f'?ind={kapu}.{kulcs}#beallitasok'
+def minta_lap():
+    """Vadonatúj telepítésen még egyetlen órarend sincs: a csomag kitalált minta-órarendjéből készít megnyitható lapot
+    (optimalizálás nélkül, pillanatok alatt), hogy a felület és benne a Műveletek nézet azonnal elérhető legyen."""
+    M = os.path.join(ROOT, 'minta')
+    if not all(os.path.exists(os.path.join(M, f)) for f in ('sessions.json', 'megoldas.json')): return None
+    import build_html
+    nev = 'MINTA_indulo'; ki = os.path.join(ROOT, 'eredmeny', nev); os.makedirs(ki, exist_ok=True)
+    for f in ('sessions.json', 'megoldas.json'): shutil.copyfile(os.path.join(M, f), os.path.join(ki, f))
+    html = os.path.join(ki, 'orarend-bongeszo.html')
+    build_html.build(os.path.join(ki, 'sessions.json'), os.path.join(ki, 'megoldas.json'), None, os.path.join(ROOT, 'adatok', 'template.html'), html, 'helyi-' + nev)
+    return html
+
+
+def lap_cime(html, kapu, kulcs, nezet='beallitasok'):
+    return pathlib.Path(html).resolve().as_uri() + f'?ind={kapu}.{kulcs}#{nezet}'
+
+
+def _ido(p):
+    try: return round(os.path.getmtime(p))
+    except OSError: return None
+
+
+def _legujabb(minta_mappa, almappa):
+    """A legutóbb készült (nem minta) almappa az eredmeny vagy a kozzetetel mappában."""
+    ds = [d for d in glob.glob(os.path.join(ROOT, minta_mappa, '*')) if os.path.isdir(d) and not os.path.basename(d).startswith('MINTA_') and (not almappa or os.path.exists(os.path.join(d, almappa)))]
+    return max(ds, key=os.path.getmtime) if ds else None
+
+
+def helyzet():
+    """Hol tart a félév: mi van már meg a program mappájában. A Műveletek nézet ebből mutatja a lépések állását."""
+    valaszok = glob.glob(os.path.join(IGENYEK, 'valaszok', '**', '*.json'), recursive=True)
+    jel = glob.glob(os.path.join(IGENYEK, 'begyujtes_*.txt')); er = _legujabb('eredmeny', 'orarend-bongeszo.html'); kz = _legujabb('kozzetetel', None)
+    return dict(munkafuzet=_ido(MUNKAFUZET), minta_munkafuzet=os.path.exists(os.path.join(ROOT, 'minta', 'felev_adatok_minta.xlsx')),
+                felev=_ido(os.path.join(ROOT, 'adatok', 'sessions.json')), urlap=_ido(os.path.join(IGENYEK, 'kikuldes', 'igenyurlap.html')),
+                valaszok=len(valaszok), valasz_ido=max((_ido(f) or 0 for f in valaszok), default=None), begyujtes=max((_ido(f) or 0 for f in jel), default=None),
+                orarend=_ido(er) if er else None, kozzetetel=_ido(kz) if kz else None, kezikonyv=os.path.exists(os.path.join(ROOT, 'KEZIKONYV.pdf')))
+
+
+def _szoveg(x, nev, hossz=200):
+    if x is None: return ''
+    if not isinstance(x, str) or len(x) > hossz or any(ord(c) < 32 for c in x): raise ValueError(f'hibás mező: {nev}')
+    return x.strip()
 
 
 class Futas:
-    """Egyszerre egy optimalizálás futhat. Az állapotot a kiszolgáló szálai olvassák, ezért minden a zár alatt változik."""
+    """Egyszerre egy feladat futhat. Az állapotot a kiszolgáló szálai olvassák, ezért minden a zár alatt változik.
+    Egy feladat egy vagy több egymás utáni programfutás (lépés); a tervét egy generátor adja: parancsot ad ki, a kilépési
+    kódot kapja vissza, a végén pedig az eredmény leírásával tér vissza (vagy None-nal, ha a lépés hibával állt le)."""
 
     def __init__(self, kapu=0, kulcs=''):
-        self.zar = threading.Lock(); self.proc = None; self.kapu = kapu; self.kulcs = kulcs
-        self.id = 0; self.mod = None; self.perc = None; self.minta = False; self.kezdet = None
-        self.sorok = collections.deque(maxlen=400); self.veg = None; self.megszakitva = False
+        self.zar = threading.Lock(); self.proc = None; self.kapu = kapu; self.kulcs = kulcs; self.fut = False
+        self.id = 0; self.mod = None; self.perc = None; self.minta = False; self.kezdet = None; self.lepes_kezdet = None; self.lepes = None
+        self.sorok = collections.deque(maxlen=400); self.veg = None; self.megszakitva = False; self.utolso_mappa = {}
 
     def allapot(self):
         with self.zar:
-            fut = self.proc is not None
-            return dict(program=NEV, verzio=verzio(), mappa=ROOT, fut=fut, id=self.id, mod=self.mod, perc=self.perc, minta=self.minta,
-                        eltelt=round(time.time() - self.kezdet, 1) if fut else None, sorok=[s for s in list(self.sorok)[-12:]], veg=self.veg)
+            fut = self.fut
+            A = dict(program=NEV, verzio=verzio(), mappa=ROOT, fut=fut, id=self.id, mod=self.mod, perc=self.perc, minta=self.minta, lepes=self.lepes if fut else None,
+                     eltelt=round(time.time() - self.lepes_kezdet, 1) if fut else None, sorok=[s for s in list(self.sorok)[-12:]], veg=self.veg)
+        A['helyzet'] = helyzet(); return A
 
-    def indit(self, mod, perc, minta, beallitas):
-        if mod not in MODOK: raise ValueError('ismeretlen mód')
-        try: perc = float(perc)
-        except (TypeError, ValueError): raise ValueError('az időkeret nem szám')
-        if not (0.05 <= perc <= 600): raise ValueError('az időkeret 0,05 és 600 perc között lehet')
-        if beallitas is not None and not isinstance(beallitas, dict): raise ValueError('hibás beállítások')
-        with self.zar:
-            if self.proc is not None: raise RuntimeError('már fut egy optimalizálás, előbb várd meg vagy szakítsd meg')
-            munka = tempfile.mkdtemp(prefix='orarend_indito_'); ered = os.path.join(munka, 'eredmeny.json')
-            parancs = [sys.executable, '-u', os.path.join(HERE, 'run.py'), '--mod', mod, '--perc', f'{perc:g}', '--nem-nyit', '--eredmeny-ide', ered]
-            if minta: parancs.append('--minta')
-            if beallitas is not None:
-                # A valódi félév beállításai oda kerülnek, ahol a futtat.bat is keresi: a következő kézi indítás is ezekkel számol.
-                hova = munka if minta else os.path.join(ROOT, 'beallitasok'); os.makedirs(hova, exist_ok=True)
-                bf = os.path.join(hova, 'orarend-beallitasok-bongeszobol.json')
-                with open(bf, 'w', encoding='utf-8') as f: json.dump(beallitas, f, ensure_ascii=False)
-                parancs += ['--beallitas', bf]
-            self.proc = subprocess.Popen(parancs, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding='utf-8', errors='replace',
-                                         env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'))
-            self.id += 1; self.mod = mod; self.perc = perc; self.minta = bool(minta); self.kezdet = time.time(); self.sorok.clear(); self.veg = None; self.megszakitva = False
-            threading.Thread(target=self._figyel, args=(self.proc, ered, munka), daemon=True).start()
-            print(f'\n--- A böngészőből indítva: {MODOK[mod]}, {perc:g} perc' + (' (MINTA-ADATOK)' if minta else '') + ' ---', flush=True)
-            return self.id
+    # ---- a feladatok tervei
+    def _py(self, *a): return [sys.executable, '-u', os.path.join(HERE, a[0])] + list(a[1:])
 
-    def _figyel(self, proc, ered, munka):
-        for sor in proc.stdout:
-            sor = sor.rstrip('\r\n')
-            with self.zar: self.sorok.append(sor)
-            print(sor, flush=True)
-        kod = proc.wait(); veg = dict(mod=self.mod, minta=self.minta, mp=round(time.time() - self.kezdet))
+    def _run_lepes(self, mod, perc, minta, bf, munka):
+        ered = os.path.join(munka, 'eredmeny.json')
+        if os.path.exists(ered): os.remove(ered)
+        p = self._py('run.py', '--mod', mod, '--nem-nyit', '--eredmeny-ide', ered) + (['--perc', f'{perc:g}'] if perc else []) + (['--minta'] if minta else []) + (['--beallitas', bf] if bf else [])
+        with self.zar: self.lepes = MODOK[mod]; self.perc = perc or (3 if mod == 'ujraterv' else 10)
+        kod = yield p
         try:
             with open(ered, encoding='utf-8') as f: E = json.load(f)
         except (OSError, ValueError): E = None
+        if kod != 0 or not E: return None
+        return dict(ok=True, mappa=E['mappa'], cim=lap_cime(E['html'], self.kapu, self.kulcs), osszegzes=E.get('osszegzes'), puha_napigeny=bool(E.get('relaxed')), elmozditva=E.get('moved'), allapot=E.get('status'))
+
+    def _terv_run(self, B, munka, mod):
+        minta = bool(B.get('minta')); bf = None; beallitas = B.get('beallitas')
+        if beallitas is not None:
+            # A valódi félév beállításai oda kerülnek, ahol a futtat.bat is keresi: a következő kézi indítás is ezekkel számol.
+            hova = munka if minta else os.path.join(ROOT, 'beallitasok'); os.makedirs(hova, exist_ok=True)
+            bf = os.path.join(hova, 'orarend-beallitasok-bongeszobol.json')
+            with open(bf, 'w', encoding='utf-8') as f: json.dump(beallitas, f, ensure_ascii=False)
+        return (yield from self._run_lepes(mod, B['perc'], minta, bf, munka))
+
+    def _terv_kozzetesz(self, B, munka):
+        X = B['orarend']; minta = bool(X.get('minta'))
+        # A valódi órarend oda kerül, ahol a kozzetesz.bat is keresi; a minta csak ideiglenes mappába.
+        hova = munka if minta else os.path.join(ROOT, 'beallitasok'); os.makedirs(hova, exist_ok=True)
+        f = os.path.join(hova, 'orarend-kozzetetel-bongeszobol.json'); ered = os.path.join(munka, 'kozzetetel.json')
+        with open(f, 'w', encoding='utf-8') as fh: json.dump(X, fh, ensure_ascii=False)
+        kod = yield self._py('kozzetesz.py', '--forras', f, '--nem-nyit', '--eredmeny-ide', ered)
+        try:
+            with open(ered, encoding='utf-8') as fh: E = json.load(fh)
+        except (OSError, ValueError): E = None
+        if kod != 0 or not E: return None
+        self.utolso_mappa['kozzetetel'] = E['mappa']
+        return dict(ok=True, mappa=E['mappa'], fajlok=len(E.get('fajlok') or []), figyelmeztetesek=(E.get('figyelmeztetesek') or [])[:40], pdf_hiany=E.get('pdf_hiany') or '')
+
+    def _terv_igeny_urlap(self, B, munka):
+        kod = yield self._py('igeny.py', 'urlap', MUNKAFUZET, '--oktatonkent', '--hatarido', B['hatarido'], '--kapcsolat', B['kapcsolat'])
+        return dict(ok=True, mappa=os.path.join(IGENYEK, 'kikuldes'), szoveg=self._kiiras()) if kod == 0 else None
+
+    def _terv_igeny_begyujt(self, B, munka):
+        os.makedirs(os.path.join(IGENYEK, 'valaszok'), exist_ok=True)
+        kod = yield self._py('igeny.py', 'begyujt', os.path.join(IGENYEK, 'valaszok'), MUNKAFUZET)
+        # 2: volt hibás válasz (az nem került be), de a begyűjtés lefutott és a jelentés elkészült
+        return dict(ok=True, hibas_valasz=kod == 2, mappa=IGENYEK, szoveg=self._kiiras()) if kod in (0, 2) else None
+
+    def _terv_betolt(self, B, munka):
+        with self.zar: self.lepes = 'a munkafüzet ellenőrzése és betöltése'
+        kod = yield self._py('felev.py', 'betolt', MUNKAFUZET, '--igen' if B.get('igen') else '--csak-kerdes')
+        if kod == KERDES: return dict(ok=False, kerdes=True, szoveg=self._kiiras())
+        if kod == 2: return dict(ok=True, nincs_valtozas=True, szoveg=self._kiiras())
+        if kod not in (0, 4): return None
+        # 0: új adatkészlet, teljes optimalizálás kell; 4: a kész órarend megmaradt, csak az új és a megváltozott alkalmak kapnak helyet
+        veg = yield from self._run_lepes('teljes' if kod == 0 else 'ujraterv', B.get('perc') if kod == 0 else B.get('perc_ujraterv'), False, None, munka)
+        if veg: veg.update(megtartva=kod == 4, cim=veg['cim'].rsplit('#', 1)[0] + '#attekintes')
+        return veg
+
+    def _kiiras(self, n=200):
+        with self.zar: return [s for s in self.sorok if s.strip()][-n:]
+
+    def indit(self, mod, B):
+        if mod not in MODOK: raise ValueError('ismeretlen mód')
+        B = dict(B)
+        for k in ('perc', 'perc_ujraterv'):
+            if (k == 'perc' and mod in ('teljes', 'ujraterv')) or (mod == 'betolt' and B.get(k) is not None):
+                try: B[k] = float(B.get(k))
+                except (TypeError, ValueError): raise ValueError('az időkeret nem szám')
+                if not (0.05 <= B[k] <= 600): raise ValueError('az időkeret 0,05 és 600 perc között lehet')
+        if B.get('beallitas') is not None and not isinstance(B['beallitas'], dict): raise ValueError('hibás beállítások')
+        if mod == 'kozzetesz':
+            X = B.get('orarend')
+            if not isinstance(X, dict) or X.get('tipus') != 'orarend-kozzetetel' or not isinstance(X.get('sessions'), list): raise ValueError('hiányzik a közzéteendő órarend')
+        if mod == 'igeny_urlap': B['hatarido'] = _szoveg(B.get('hatarido'), 'határidő'); B['kapcsolat'] = _szoveg(B.get('kapcsolat'), 'kapcsolat')
+        if mod in ('igeny_urlap', 'igeny_begyujt', 'betolt') and not os.path.exists(MUNKAFUZET):
+            raise ValueError('nincs meg a félév munkafüzete (felev_adatok.xlsx) a program mappájában')
         with self.zar:
-            if kod == 0 and E:
-                veg.update(ok=True, mappa=E['mappa'], cim=lap_cime(E['html'], self.kapu, self.kulcs), osszegzes=E.get('osszegzes'), puha_napigeny=bool(E.get('relaxed')), elmozditva=E.get('moved'), allapot=E.get('status'))
-            elif self.megszakitva: veg.update(ok=False, megszakitva=True)
-            else:
+            if self.fut: raise RuntimeError('már fut egy feladat, előbb várd meg vagy szakítsd meg')
+            munka = tempfile.mkdtemp(prefix='orarend_indito_')
+            self.fut = True; self.id += 1; self.mod = mod; self.perc = B.get('perc') if mod in ('teljes', 'ujraterv') else None; self.minta = bool(B.get('minta')) and mod in ('teljes', 'ujraterv'); self.lepes = MODOK[mod]
+            self.kezdet = self.lepes_kezdet = time.time(); self.sorok.clear(); self.veg = None; self.megszakitva = False
+        terv = {'teljes': lambda: self._terv_run(B, munka, 'teljes'), 'ujraterv': lambda: self._terv_run(B, munka, 'ujraterv'), 'kozzetesz': lambda: self._terv_kozzetesz(B, munka),
+                'igeny_urlap': lambda: self._terv_igeny_urlap(B, munka), 'igeny_begyujt': lambda: self._terv_igeny_begyujt(B, munka), 'betolt': lambda: self._terv_betolt(B, munka)}[mod]
+        threading.Thread(target=self._figyel, args=(terv, munka), daemon=True).start()
+        print(f'\n--- A böngészőből indítva: {MODOK[mod]}' + (f", {B['perc']:g} perc" if B.get('perc') else '') + (' (MINTA-ADATOK)' if self.minta else '') + ' ---', flush=True)
+        return self.id
+
+    def _figyel(self, terv, munka):
+        veg = None; kod = None
+        try:
+            g = terv(); parancs = next(g)
+            while True:
+                with self.zar:
+                    if self.megszakitva: break
+                    self.lepes_kezdet = time.time()
+                    self.proc = proc = subprocess.Popen(parancs, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding='utf-8', errors='replace',
+                                                        env=dict(os.environ, PYTHONUTF8='1', PYTHONIOENCODING='utf-8'))
+                for sor in proc.stdout:
+                    sor = sor.rstrip('\r\n')
+                    with self.zar: self.sorok.append(sor)
+                    print(sor, flush=True)
+                kod = proc.wait()
+                with self.zar: self.proc = None
+                parancs = g.send(kod)
+        except StopIteration as e: veg = e.value
+        except Exception as e:      # a feladat előkészítése nem sikerült (például nem írható a mappa)
+            with self.zar: self.sorok.append(f'NEM SIKERÜLT: {e}')
+        with self.zar:
+            alap = dict(mod=self.mod, minta=self.minta, mp=round(time.time() - self.kezdet))
+            if self.megszakitva: veg = dict(ok=False, megszakitva=True)
+            elif veg is None:
                 szoveg = [s.strip() for s in self.sorok if s.strip()]; hiba = next((s for s in reversed(szoveg) if s.startswith('NEM SIKERÜLT')), None)
-                veg.update(ok=False, hiba=hiba or ' '.join(szoveg[-3:]) or f'a program {kod} kóddal állt le')
-            self.veg = veg; self.proc = None
-        import shutil; shutil.rmtree(munka, ignore_errors=True)
-        print('--- ' + ('Kész. A böngészőben megnyitható az új órarend.' if veg.get('ok') else 'Megszakítva.' if veg.get('megszakitva') else 'Nem sikerült.') + ' Az ablak maradjon nyitva, amíg az órarenddel dolgozol. ---\n', flush=True)
+                veg = dict(ok=False, hiba=hiba or ' '.join(szoveg[-3:]) or f'a program {kod} kóddal állt le', szoveg=szoveg[-200:])
+            if veg.get('ok') and veg.get('mappa'): self.utolso_mappa[self.mod] = veg['mappa']
+            self.veg = dict(alap, **veg); self.proc = None; self.fut = False
+        shutil.rmtree(munka, ignore_errors=True)
+        print('--- ' + ('Kész.' if veg.get('ok') else 'Megszakítva.' if veg.get('megszakitva') else 'Megerősítésre vár a böngészőben.' if veg.get('kerdes') else 'Nem sikerült.')
+              + ' Az ablak maradjon nyitva, amíg az órarenddel dolgozol. ---\n', flush=True)
 
     def leallit(self):
         with self.zar:
-            if self.proc is None: return False
+            if not self.fut: return False
             self.megszakitva = True; p = self.proc
-        p.terminate(); return True
-
-
-def mappa_megnyit():
-    try:
-        if os.name == 'nt': os.startfile(ROOT)  # noqa: S606
-        else: subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if p is not None: p.terminate()
         return True
-    except Exception: return False
+
+
+def megnyit(mit, F=None):
+    """Egy névvel azonosított hely megnyitása a fájlkezelőben (mappa) vagy a hozzárendelt programban (munkafüzet, kézikönyv).
+    A felület csak ezek közül választhat, útvonalat nem adhat meg. Visszaad: (sikerült-e, útvonal)."""
+    kz = (F.utolso_mappa.get('kozzetetel') if F else None) or _legujabb('kozzetetel', None)
+    jel = sorted(glob.glob(os.path.join(IGENYEK, 'begyujtes_*.txt')))
+    hely = dict(mappa=ROOT, munkafuzet=MUNKAFUZET, kikuldes=os.path.join(IGENYEK, 'kikuldes'), valaszok=os.path.join(IGENYEK, 'valaszok'), jelentes=jel[-1] if jel else None,
+                eredmeny=_legujabb('eredmeny', 'orarend-bongeszo.html'), kozzetetel=kz, kezikonyv=os.path.join(ROOT, 'KEZIKONYV.pdf')).get(mit)
+    if mit == 'valaszok' and os.path.exists(MUNKAFUZET): os.makedirs(hely, exist_ok=True)
+    if not hely or not os.path.exists(hely): return False, None
+    if os.environ.get('ORAREND_NEM_NYIT'): return True, hely      # automata tesztben nem nyílik ablak
+    try:
+        if os.name == 'nt': os.startfile(hely)  # noqa: S606
+        else: subprocess.Popen(['open' if sys.platform == 'darwin' else 'xdg-open', hely], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True, hely
+    except Exception: return False, hely
+
+
+def mappa_megnyit(): return megnyit('mappa')[0]
+
+
+def uj_munkafuzet():
+    """A minta-munkafüzet másolata felev_adatok.xlsx néven. Meglévő munkafüzetet soha nem ír felül."""
+    minta = os.path.join(ROOT, 'minta', 'felev_adatok_minta.xlsx')
+    if os.path.exists(MUNKAFUZET): raise ValueError('már van munkafüzet (felev_adatok.xlsx), nem írom felül')
+    if not os.path.exists(minta): raise ValueError('nincs meg a minta-munkafüzet (minta\\felev_adatok_minta.xlsx); a frissit.bat visszateszi')
+    shutil.copyfile(minta, MUNKAFUZET)
 
 
 def kezelo(F):
@@ -161,12 +314,21 @@ def kezelo(F):
             if not isinstance(B, dict): return self._valasz(400, dict(hiba='hibás kérés'))
             ut = self.path.split('?')[0]
             if ut == '/indit':
-                try: F.indit(B.get('mod'), B.get('perc'), bool(B.get('minta')), B.get('beallitas'))
+                try: F.indit(B.get('mod'), B)
                 except ValueError as e: return self._valasz(400, dict(hiba=str(e)))
                 except RuntimeError as e: return self._valasz(409, dict(hiba=str(e)))
+                except OSError as e: return self._valasz(500, dict(hiba=f'a feladat nem indítható: {e}'))
                 return self._valasz(200, F.allapot())
             if ut == '/leallit': F.leallit(); return self._valasz(200, F.allapot())
             if ut == '/mappa': return self._valasz(200, dict(ok=mappa_megnyit()))
+            if ut == '/megnyit':
+                ok, hely = megnyit(B.get('mit') if isinstance(B.get('mit'), str) else '', F)
+                return self._valasz(200, dict(ok=ok, hely=hely))
+            if ut == '/uj_munkafuzet':
+                try: uj_munkafuzet()
+                except ValueError as e: return self._valasz(400, dict(hiba=str(e)))
+                except OSError as e: return self._valasz(500, dict(hiba=f'a munkafüzet nem hozható létre: {e}'))
+                return self._valasz(200, F.allapot())
             self._valasz(404, dict(hiba='nincs ilyen'))
     return K
 
@@ -191,10 +353,17 @@ def kiszolgalo(kulcs=None):
 
 def main():
     minta = 'minta' in sys.argv[1:]; nem_nyit = '--nem-nyit' in sys.argv[1:] or bool(os.environ.get('ORAREND_NEM_NYIT'))
-    html = legfrissebb_html(minta)
+    html = legfrissebb_html(minta); nezet = 'beallitasok'
     if not html and not minta and not os.path.exists(os.path.join(ROOT, 'adatok', 'sessions.json')) and legfrissebb_html(True):
-        minta = True; html = legfrissebb_html(True)
-        print('Még nincs betöltött saját félév, ezért a kitalált MINTA-órarend nyílik meg.\n')
+        minta = True; html = legfrissebb_html(True); nezet = 'muveletek'
+        print('Még nincs betöltött saját félév, ezért a kitalált MINTA-órarend nyílik meg.\n'
+              'A saját félév betöltése a böngészőben, a Műveletek nézetből indítható.\n')
+    if not html:
+        # Vadonatúj telepítés: a kitalált minta-órarend nyílik meg, és a Műveletek nézetből indítható a saját félév betöltése.
+        try: html = minta_lap()
+        except Exception as e: print(f'A minta-órarend lapját nem sikerült elkészíteni ({e}).')
+        if html: minta = True; nezet = 'muveletek'; print('Még nincs órarend ebben a mappában, ezért a kitalált MINTA-órarend nyílik meg.\n'
+                                     'A saját félév betöltése a böngészőben, a Műveletek nézetből indítható.\n')
     if not html:
         print('Még nincs megnyitható órarend ebben a mappában.\n'
               '  Saját félév:   töltsd ki a felev_adatok.xlsx munkafüzetet, majd indítsd el a betolt.bat fájlt\n'
@@ -213,7 +382,7 @@ def main():
     van = mar_fut()
     if van:
         print('Az indító már fut egy másik ablakban, az órarendet megnyitom a böngészőben.')
-        if not nem_nyit: webbrowser.open(lap_cime(html, *van))
+        if not nem_nyit: webbrowser.open(lap_cime(html, *van, nezet))
         return 0
     srv, F = kiszolgalo()
     if '--proba' in sys.argv[1:]:
@@ -226,11 +395,12 @@ def main():
     print('LEVELEZŐS ÓRAREND' + (' – MINTA-ADATOK' if minta else '') + '\n' + '=' * 60)
     print(f'Megnyitom a böngészőben: {html}\n')
     print('Hagyd nyitva ezt az ablakot, amíg az órarenddel dolgozol:\n'
-          '  a böngészőben a Beállítások nézet „a saját gépen” gombjai (teljes optimalizálás, alapos újratervezés)\n'
-          '  ezen az ablakon keresztül indítják a programot, és itt látszik a futás naplója is.\n'
+          '  a böngészőben a Műveletek nézet gombjai (igényűrlap, begyűjtés, félév betöltése, közzétételi csomag) és a\n'
+          '  Beállítások nézet „a saját gépen” gombjai (teljes optimalizálás, alapos újratervezés) ezen az ablakon\n'
+          '  keresztül indítják a programot, és itt látszik a futás naplója is.\n'
           'Kilépés: az ablak bezárása (vagy Ctrl+C). Az órarend ettől még megnyitva marad a böngészőben.\n', flush=True)
-    if not nem_nyit: webbrowser.open(lap_cime(html, F.kapu, F.kulcs))
-    else: print('CIM ' + lap_cime(html, F.kapu, F.kulcs), flush=True)
+    if not nem_nyit: webbrowser.open(lap_cime(html, F.kapu, F.kulcs, nezet))
+    else: print('CIM ' + lap_cime(html, F.kapu, F.kulcs, nezet), flush=True)
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\nKilépés.')
     finally:
