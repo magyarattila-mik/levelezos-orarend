@@ -133,6 +133,12 @@ jobs:
         run: |
           call npm ci || exit /b 1
           node bongeszo\tesztek\muveletek.test.js || exit /b 1
+      - name: Háttérben futó indító Windowson (ablak nélkül, leállítás a felületről és tétlenség után)
+        shell: cmd
+        env:
+          ORAREND_HTML: dist/helyi_optimalizalo/adatok/template.html
+        run: |
+          node bongeszo\tesztek\hatter.test.js || exit /b 1
       - name: Eredmények mentése
         if: always()
         uses: actions/upload-artifact@v4
