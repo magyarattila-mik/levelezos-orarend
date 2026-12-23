@@ -257,6 +257,8 @@ p.txt{margin:0 0 10px}
 .sub3{font-family:var(--f-ui);font-size:14px;font-weight:800;color:var(--blue);margin:16px 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline} .sub3:first-child{margin-top:0} .sub3 small{font-size:12px;font-weight:700;color:var(--muted)}
 .split{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
 table.guide td,table.guide th{vertical-align:top;min-width:180px} table.guide td:first-child{background:var(--surface2)}
+.vartab td,.vartab th{vertical-align:top} .vartab small{font-family:var(--f-ui);font-size:11px;font-weight:700;color:var(--muted);white-space:nowrap} .vartab small.jo{color:var(--ok)} .vartab small.rossz{color:var(--bad)} .vartab tr.vsel td{background:var(--ok-bg)} .vbest{font-weight:800}
+.varbox{margin-top:12px} .vartab td:first-child{min-width:200px} .vartab th{white-space:normal;max-width:118px;vertical-align:bottom} .vartab td,.vartab th{padding-left:8px;padding-right:8px} .kiesnap{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 0;display:grid;gap:5px} .kiesnap legend{font-family:var(--f-ui);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:0 4px} .kiesnap .chk{font-weight:600;flex-wrap:wrap}
 .presets{display:flex;flex-wrap:wrap;gap:8px} .presets .ibtn[aria-pressed="true"]{background:var(--blue);color:#fff;border-color:var(--blue)}
 .goals{display:grid;grid-template-columns:minmax(220px,34ch) minmax(140px,240px) auto;gap:12px 18px;align-items:center;max-width:860px}
 .goals label b{display:block} .goals .hlp{display:block} .goals input[type=range]{width:100%;accent-color:var(--blue)} .goals .lvl{font-family:var(--f-ui);font-size:12.5px;font-weight:700;color:var(--muted)} .goals .lvl.mas{color:var(--blue)}
@@ -501,7 +503,7 @@ function viewGrid(dim){
     return {d, blk:E.cons.filter(c=>c.d===d&&(c.type==='all'||(c.type===dim&&c.who===e))), head:dShort(d), sub:(w===0&&!pill?'reg. hét':''), pill, list:l, act:`data-wk="${w}"`, tip:'A hétvége megnyitása'}; });
   const idx=ents.indexOf(e);
   let lastP='', opts=''; for (const x of ents){ if(dim==='coh'&&progOf(x)!==lastP){ opts+=(lastP?'</optgroup>':'')+`<optgroup label="${esc(progOf(x))}">`; lastP=progOf(x); } opts+=`<option value="${esc(x)}" ${x===e?'selected':''}>${esc(entLabel(dim,x))}${dim==='room'?' ('+ROOMCAP[x]+' fő)':''}</option>`; } if(lastP) opts+='</optgroup>';
-  return `<div class="vh"><h1>${esc(entLabel(dim,e))}</h1><span class="sub">${esc(sub)}</span><div class="nav"><select class="entsel" id="entsel" data-entsel aria-label="${DIMNAME[dim]} választása">${opts}</select><button class="ibtn" data-ent="${esc(ents[(idx-1+ents.length)%ents.length])}" aria-label="Előző">‹</button><button class="ibtn" data-ent="${esc(ents[(idx+1)%ents.length])}" aria-label="Következő">›</button></div></div>
+  return `<div class="vh"><h1>${esc(entLabel(dim,e))}</h1><span class="sub">${esc(sub)}</span><div class="nav"><select class="entsel" id="entsel" data-entsel aria-label="${DIMNAME[dim]} választása">${opts}</select><button class="ibtn" data-ent="${esc(ents[(idx-1+ents.length)%ents.length])}" aria-label="Előző">‹</button><button class="ibtn" data-ent="${esc(ents[(idx+1)%ents.length])}" aria-label="Következő">›</button>${dim==='tea'&&S.ver==='opt'&&list.length?`<button class="ibtn" data-act="icssave" data-o="${esc(e)}" title="Az oktató órái naptárfájlban (.ics): Outlook, Google Naptár, telefon">Naptárfájl</button>`:''}</div></div>
   <div class="facts">${facts.map(f=>`<span class="fact">${f}</span>`).join('')}</div>${legend()}
   ${list.length?blockHtml('Péntek',cols[0],dim,80)+blockHtml('Szombat',cols[1],dim,80)+courseTable(list,dim,e):`<div class="card empty">${S.ver==='bea'&&dim==='room'?'Az eredeti változatban még nincs teremkiosztás. Váltson az optimalizált javaslatra.':'Ebben a változatban nincs ide tartozó alkalom.'}</div>`}`;
 }
@@ -866,6 +868,15 @@ function editAct(act, d){
   if (act==='undo') return undoLast();
   if (act==='resetview'){ try{ localStorage.removeItem('lev-orarend-v1'); }catch(e){} S=Object.assign({}, DEF, {opt:Object.assign({}, OPTDEF)}); location.hash='attekintes'; return render(); }
   if (act==='runopt') return runOpt('full');
+  if (act==='vargoals') return varGoals();
+  if (act==='kiesrun') return kiesStart();
+  if (act==='varstop') return varStop();
+  if (act==='vardrop'){ varDrop(); return render(true); }
+  if (act==='varapply') return varApply(d.id);
+  if (act==='varundo') return varUndo();
+  if (act==='varopen'){ if(VAR) VAR.nyitva=VAR.nyitva===d.id?null:d.id; return render(true); }
+  if (act==='vargo'){ S.vtab=d.tab; return go('valtozasok'); }
+  if (act==='icssave') return icsSave(d.o);
   if (act==='runmin') return runOpt('min');
   if (act==='pin'){ const s=sess()[+d.sid]; if(isPinned(s)) delete E.pins[s.v][s.i]; else E.pins[s.v][s.i]=1; E.at=Date.now(); persist(); return render(true); }
   if (act==='consadd'){ const c=S.cd, t0=+c.t0, t1=Math.max(t0+1,+c.t1); E.cons.push({id:'k'+Date.now(), type:c.type, who:c.type==='all'?'':c.who, d:+c.d, t0, t1, note:(($('cons-note')||{}).value||'').trim().slice(0,200)}); for(const v in cache) delete cache[v]; E.at=Date.now(); persist(); render(true); const n=D.versions.opt.filter(s=>consHits(s).length).length; return toast(n?`Korlátozás felvéve: ${n} alkalmat érint a javaslatban`:'Korlátozás felvéve: egyetlen alkalmat sem érint'); }
@@ -974,6 +985,9 @@ document.addEventListener('change', e=>{ const el=e.target;
   if (el.dataset&&el.dataset.opt){ const k=el.dataset.opt; S.opt[k]=el.type==='checkbox'?el.checked:Math.max(+el.min||0, Math.min(+el.max||1e9, +el.value||0)); if(el.type!=='checkbox') el.value=S.opt[k]; save();
     if(k==='stab'||GOALS.some(g=>g[0]===k||g[3].includes(k))) optRepaint();      // ugyanazt az értéket a csúszka (vagy a választólista) is mutatja
     return; }
+  if (el.dataset&&el.dataset.var){ const k=el.dataset.var; S[k]=k==='varSecs'?Math.max(5, Math.min(300, +el.value||20)):el.value; save(); return optRepaint(); }
+  if (el.dataset&&el.dataset.kies){ const k=kiesState().k; if(el.dataset.kies==='who'){ k.who=el.value; k.days=[]; } else k.from=+el.value; save(); return optRepaint(); }
+  if (el.dataset&&el.dataset.kiesday!==undefined){ const k=kiesState().k, d=+el.dataset.kiesday; k.days=el.checked?[...new Set([...k.days,d])].sort((a,b)=>a-b):k.days.filter(x=>x!==d); save(); return optRepaint(); }
   if (el.dataset&&el.dataset.mv){ (S.mv=S.mv||{})[el.dataset.mv]=el.value.trim().slice(0,100); save(); return; }
   if (el.dataset&&el.dataset.cons){ const k=el.dataset.cons; S.cd[k]=(k==='type'||k==='who')?el.value:+el.value; if(k==='t0'&&S.cd.t1<=S.cd.t0) S.cd.t1=S.cd.t0+1; if(k==='t1'&&S.cd.t1<=S.cd.t0) S.cd.t0=S.cd.t1-1; const note=($('cons-note')||{}).value; render(true); if(note&&$('cons-note')) $('cons-note').value=note; return; }
   if (el.dataset&&el.dataset.entsel!==undefined&&DIMOF[S.view]){ S[DIMOF[S.view]]=el.value; return render(); }
@@ -1087,14 +1101,23 @@ function makeOptimizer(P){
   // Ha nincs szabad hely, az alkalom kiszorítja az útjában álló, nem rögzített alkalmakat, és azok kerülnek sorra (kiszorítási lánc).
   let relaxed=false;
   // Előbb a szigorú szabályokkal próbálkozunk; ha így nincs megoldás, az oktatói péntek/szombat igény puhává válik (költséggel), és ezt jelezzük.
-  function start(){ let err=tryStart(3000); if(!err) return null; if(P.hardpref){ for (const s of S) s.allow=s.allow2; relaxed=true; for(let k=0;k<2&&err;k++) err=tryStart(4000); } return err; }
-  function tryStart(maxGuard){ reset(); const queue=[];
+  // P.tries>1 (a „Kiesett egy oktató” megoldásai): a kiinduló elhelyezés többször is elkészül, más-más sorrendben. Előbb kiszorítás nélkül
+  // (ha így elfér, csak a szabálytalan alkalmak mozdulnak), utána kiszorítással, és a legolcsóbb marad.
+  function start(){ const N=P.tries||1; let err='x';
+    for(let k=0;N>1&&k<N&&err;k++) err=tryStart(3000,k>0,true); if(!err) return null;
+    err=tryStart(3000); for(let k=1;k<N&&err;k++) err=tryStart(3000,true);
+    if(err&&P.hardpref){ for (const s of S) s.allow=s.allow2; relaxed=true; for(let k=0;k<2&&err;k++) err=tryStart(4000); } if(err) return err;
+    for(let k=1;k<N;k++){ const keep=bestSnap, cost=best; if(!tryStart(400,true)&&total<cost-1e-9) continue;
+      reset(); S.forEach((s,i)=>{ s.d=keep[i][0]; s.t=keep[i][1]; s.m=keep[i][2]; s.r=keep[i][3]; add(s); }); init=total; snap(); }
+    return null; }
+  function tryStart(maxGuard, mix, nokick){ reset(); const queue=[];
     for (const s of S) if(s.locked){ s.r0=s.r; add(s); }
     for (const s of S){ if(s.locked) continue; s.r0=s.r; const cd=s.d, ct=s.t, cmode=s.m, cr=s.r, f=feas(s,cd,ct,cmode);
       if(f&&f[0]===cmode){ s.r=f[1]; add(s); } else { s.d=cd; s.t=ct; s.m=cmode; s.r=cr; queue.push(s); } }
-    queue.sort((x,y)=>(x.rooms.length-y.rooms.length)||(y.l-x.l)); let guard=0; const ej=new Uint16Array(n);   // ej: hányszor szorítottuk már ki (a körbejárás ellen)
+    queue.sort((x,y)=>(x.rooms.length-y.rooms.length)||(y.l-x.l)); if(mix) for(let i=queue.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0, x=queue[i]; queue[i]=queue[j]; queue[j]=x; } let guard=0; const ej=new Uint16Array(n);   // ej: hányszor szorítottuk már ki (a körbejárás ellen)
     while(queue.length){ const s=queue.shift(); if(++guard>maxGuard) return 'Nem találtam megengedett helyet ennek az alkalomnak: '+s.label;
       const b=bestSpot(s,allDays); if(b){ s.d=b[0]; s.t=b[1]; s.m=b[2]; s.r=b[3]; add(s); continue; }
+      if(nokick) return 'kiszorítás nélkül nem fér el: '+s.label;
       let pick=null; const modes=s.rm>=0?[s.rm]:[0,1];
       for (let d=0;d<ND;d++) for (let t=0;t+s.l<=12;t++) for (const m of modes){ const bl=blockers(s,d,t,m); if(!bl) continue; const sc=bl.reduce((x,b)=>x+1+b.l*0.05+ej[b.i]*ej[b.i]*0.7,0)+Math.random()*1.5; if(!pick||sc<pick.sc) pick={d,t,m,bl,sc}; }
       if(!pick) return 'Nem találtam megengedett helyet ennek az alkalomnak: '+s.label;
@@ -1139,6 +1162,11 @@ function buildProblem(mode){
   return {sessions, ND, hardpref:!!o.hardpref, nTea:nT, nCoh:COHS.length, nRoom:D.rooms.length, rgrp:D.rooms.map(r=>D.rooms.map((q,i)=>roomHit(r[0],q[0])?i:-1).filter(i=>i>=0)), target:+o.target, tblk, cblk, rblk, dblk, T0:mode==='min'?6:40,
     W:{stab:mode==='min'?Math.max(1,+o.stab||300):0, day:+o.day, span:+o.span, over8:+o.over8, over10:+o.over10, tday:+o.tday, pref:+o.pref, ksat:+o.ksat, online:+o.online, samewk:+o.samewk, wkend:+o.wkend}};
 }
+// A keresést külön szálon futtató program szövege (a gyors futások és a változatok közös forrása).
+function optSrc(){ return `${makeOptimizer.toString()}
+    onmessage=e=>{ if(e.data==='stop'){ self.stopNow=true; return; } const {P,secs}=e.data, O=makeOptimizer(P), err=O.start(); if(err) return postMessage({done:1,error:err});
+      const t0=Date.now(); (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||self.stopNow) return postMessage(Object.assign({done:1,snap:O.result(),secs:el,stopped:!!self.stopNow},O.info()));
+        O.run(120, el/secs); postMessage(Object.assign({el},O.info())); setTimeout(loop,0); })(); };`; }
 let optRun=null, lastRun=null;
 // A helyi optimalizálónak (run.py) szóló beállítások: súlyok, korlátozások, rögzítések, igények és a mostani órarend. Fájlba menthető, vagy az indító viszi át.
 function cfgObj(){ const o=S.opt; return {weights:{day:+o.day,span:+o.span,over8:+o.over8,over10:+o.over10,tday:+o.tday,pref:+o.pref,ksat:+o.ksat,online:+o.online,samewk:+o.samewk, wkend:+o.wkend}, target:+o.target, hardpref:!!o.hardpref, stab:+o.stab, made:D.made, secs:300,
@@ -1151,7 +1179,7 @@ function cfgObj(){ const o=S.opt; return {weights:{day:+o.day,span:+o.span,over8
 function optRepaint(){ setTimeout(()=>{ if(S.view!=='beallitasok') return; const a=document.activeElement&&document.activeElement.id; render(true); const n=a&&$(a); if(n) n.focus(); }, 0); }
 function optProgress(msg){ const el=$('optprog'); if(el) el.textContent=msg; }
 function runOpt(mode){
-  if(optRun) return; const P=buildProblem(mode), secs=Math.max(3,Math.min(300,+S.opt.secs||20)), before=Object.assign({},analyze('opt').M);
+  if(optRun||varBusy()) return; const P=buildProblem(mode), secs=Math.max(3,Math.min(300,+S.opt.secs||20)), before=Object.assign({},analyze('opt').M);
   const finish=(res)=>{ optRun=null;
     if(res.error){ lastRun={error:res.error}; return render(true); }
     const L=D.versions.opt, batch=[]; res.snap.forEach((x,i)=>{ const s=L[i], ch={d:x[0], t:x[1], m:x[2], r:x[3]>=0?D.rooms[x[3]][0]:''};
@@ -1162,10 +1190,7 @@ function runOpt(mode){
       list:mv.slice(0,40).map(x=>{ const s=L2[x.i]; return [s.i, s.n, tname(s.o), placeStr(x.prev), placeStr(s)]; }), more:Math.max(0,mv.length-40)}; render(true);
     toast(batch.length?`Kész: ${mv.length} alkalom került új helyre${batch.length-mv.length?`, ${batch.length-mv.length} teremcsere`:''}`:(mode==='min'?'Kész: nem kellett változtatni':'Kész: a keresés nem talált jobb beosztást')); };
   optRun={stop:false, mode}; render(true); optProgress('Indítás…'); const t0=Date.now();
-  const src=`${makeOptimizer.toString()}
-    onmessage=e=>{ if(e.data==='stop'){ self.stopNow=true; return; } const {P,secs}=e.data, O=makeOptimizer(P), err=O.start(); if(err) return postMessage({done:1,error:err});
-      const t0=Date.now(); (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||self.stopNow) return postMessage(Object.assign({done:1,snap:O.result(),secs:el,stopped:!!self.stopNow},O.info()));
-        O.run(120, el/secs); postMessage(Object.assign({el},O.info())); setTimeout(loop,0); })(); };`;
+  const src=optSrc();
   const onmsg=d=>{ if(d.done) return finish(d); optProgress(`${Math.round(d.el)} / ${secs} mp · célérték ${Math.round(d.init)} → ${Math.round(d.best)} · ${d.iters.toLocaleString('hu')} lépés`); };
   try{ const w=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
     optRun.stopFn=()=>w.postMessage('stop'); w.onmessage=e=>{ onmsg(e.data); if(e.data.done) w.terminate(); };
@@ -1174,6 +1199,135 @@ function runOpt(mode){
   function inline(){ const O=makeOptimizer(buildProblem(mode)), err=O.start(); if(err) return finish({error:err}); let stop=false; optRun.stopFn=()=>{ stop=true; };
     (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||stop) return finish(Object.assign({snap:O.result(),secs:el,stopped:stop},O.info())); O.run(60, el/secs); onmsg(Object.assign({el},O.info())); setTimeout(loop,10); })(); }
 }
+/* ---------- változatok egymás mellett; „Kiesett egy oktató” ---------- */
+// Több keresés fut egyszerre ugyanabból a kiinduló állapotból, más-más céllal vagy megkötéssel. Egyik sem nyúl a megnyitott órarendhez:
+// a mutatóik egy táblázatba kerülnek, és csak a kiválasztott változat lép életbe (egy lépésben visszavonható).
+// Egy keresés indítása külön szálon; ha a böngésző nem enged szálat, a lapon fut. Az onmsg a futás állását, a végén ({done}) az eredményt kapja.
+function optJob(P, secs, onmsg){ let stopFn=()=>{}; const t0=Date.now();
+  const inline=()=>{ const O=makeOptimizer(P), err=O.start(); if(err) return onmsg({done:1,error:err}); let stop=false; stopFn=()=>{ stop=true; };
+    (function loop(){ const el=(Date.now()-t0)/1000; if(el>=secs||stop) return onmsg(Object.assign({done:1,snap:O.result(),secs:el,stopped:stop},O.info())); O.run(60, el/secs); onmsg(Object.assign({el},O.info())); setTimeout(loop,10); })(); };
+  try{ const w=new Worker(URL.createObjectURL(new Blob([optSrc()],{type:'text/javascript'}))); stopFn=()=>w.postMessage('stop');
+    w.onmessage=e=>{ if(e.data.done) w.terminate(); onmsg(e.data); }; w.onerror=()=>{ w.terminate(); inline(); }; w.postMessage({P,secs}); }
+  catch(e){ inline(); }
+  return {stop:()=>stopFn()}; }
+let VAR=null;      // {kind:'cel'|'kies', at, cons, base, runs:[{id,name,desc,P,secs,all:'var'|'fut'|'kesz'|'hiba'|'kimaradt', snap, M, moved, rooms, list}], fut, nyitva, applied}
+const VARMAX=Math.max(1, Math.min(4, ((typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||2)-1));      // ennyi keresés fut egyszerre
+const varBusy=()=>!!(VAR&&VAR.fut);
+// Teljesen szabad hétvégék száma az évfolyamok összesítésében (évfolyam × hétvége, amelyen az évfolyamnak nincs órája).
+function varFree(L){ const used=new Set(); for(const s of L) for(const c of s.h) used.add(c+'|'+(s.d>>1)); return COHS.length*NW-used.size; }
+// Egy változat mutatói: az eredményt egy pillanatra az órarendre tesszük, megmérjük ugyanazzal az ellenőrzéssel, mint a megnyitott órarendet, majd visszaállítjuk.
+function varMeasure(snap, cons){ const L=D.versions.opt, old=L.map(curOf), n0=E.cons.length, list=[]; let M=null, rooms=0; E.cons.push(...(cons||[]));
+  try{ snap.forEach((x,i)=>{ const s=L[i], r=x[3]>=0?D.rooms[x[3]][0]:''; const mv=x[0]!==s.d||x[1]!==s.t||x[2]!==s.m; if(!mv&&r!==s.r) rooms++; s.d=x[0]; s.t=x[1]; s.m=x[2]; s.r=r; if(mv) list.push([i, s.n, tname(s.o), placeStr(old[i]), placeStr(s), s.h.join(', ')]); });
+    delete cache.opt; M=Object.assign({}, analyze('opt').M, {szabad:varFree(L)}); }
+  finally{ L.forEach((s,i)=>Object.assign(s,old[i])); E.cons.length=n0; delete cache.opt; }
+  return {M, rooms, list, moved:list.length, cohs:new Set(list.flatMap(x=>D.versions.opt[x[0]].h)).size}; }
+function varStart(kind, specs, cons){ if(optRun||varBusy()||!specs.length) return; varDrop();
+  VAR={kind, at:E.at, cons:cons||[], base:Object.assign({}, analyze('opt').M, {szabad:varFree(D.versions.opt)}), runs:specs.map(x=>Object.assign({all:'var', el:0}, x)), fut:true, nyitva:null, applied:null};
+  render(true); varPump(); }
+function varPump(){ const V=VAR; if(!V||!V.fut) return; let act=V.runs.filter(r=>r.all==='fut').length;
+  for(const r of V.runs){ if(act>=VARMAX) break; if(r.all!=='var') continue; r.all='fut'; act++; const P=r.P; r.P=null;
+    r.job=optJob(P, r.secs, d=>{ if(VAR!==V) return; if(!d.done){ r.el=d.el; return varPaint(); }
+      r.job=null; if(d.error){ r.all='hiba'; r.hiba=d.error; } else { r.all='kesz'; r.snap=d.snap; r.relaxed=!!d.relaxed; r.megallt=!!d.stopped; Object.assign(r, varMeasure(d.snap, V.cons)); }
+      if(V.runs.some(x=>x.all==='var'||x.all==='fut')){ varPump(); return render(true); }
+      V.fut=false; render(true); const n=V.runs.filter(x=>x.all==='kesz').length; toast(n?`Kész: ${n} ${V.kind==='kies'?'megoldás':'változat'} közül választhatsz`:'Egyik keresés sem talált megoldást', 4000); }); } }
+function varStop(){ const V=VAR; if(!V||!V.fut) return; for(const r of V.runs){ if(r.all==='var'){ r.all='kimaradt'; r.P=null; } else if(r.job) r.job.stop(); } if(!V.runs.some(x=>x.all==='fut')){ V.fut=false; render(true); } }
+function varDrop(){ if(VAR) for(const r of VAR.runs) if(r.job){ r.job.stop(); r.job=null; } VAR=null; }
+const varStat=r=>r.all==='fut'?`fut… ${Math.round(r.el||0)} / ${r.secs} mp`:r.all==='var'?'sorára vár':r.all==='kimaradt'?'leállítva, nem futott':'';
+function varPaint(){ if(!VAR) return; for(const r of VAR.runs){ const el=document.querySelector(`[data-varst="${r.id}"]`); if(el){ const t=varStat(r); if(el.textContent!==t) el.textContent=t; } } }
+// A kiválasztott változat életbe léptetése. A változatok ugyanarra a kiinduló állapotra készültek: ha az órarend közben módosult, az eredmény már nem érvényes.
+function varApply(id){ const V=VAR, r=V&&V.runs.find(x=>x.id===id); if(!r||r.all!=='kesz'||V.fut) return;
+  if(E.at!==V.at) return toast('Az órarend a keresés óta módosult, ezért ezek az eredmények már nem érvényesek. Indítsd el újra a keresést.', 6000);
+  const L=D.versions.opt, batch=[]; r.snap.forEach((x,i)=>{ const s=L[i], ch={d:x[0], t:x[1], m:x[2], r:x[3]>=0?D.rooms[x[3]][0]:''};
+    if(ch.d!==s.d||ch.t!==s.t||ch.m!==s.m||ch.r!==s.r){ batch.push({ver:'opt', i, prev:curA(s)}); Object.assign(s,ch); s.a=1; setE(s); } });
+  if(V.cons.length&&!V.consIn){ E.cons.push(...V.cons); V.consIn=true; }
+  V.batch={batch}; undo.push(V.batch); for(const v in cache) delete cache[v]; E.at=Date.now(); persist(); V.at=E.at; V.applied=id; lastRun=null; render(true);
+  toast(`„${r.name}” életbe lépett: ${r.moved} alkalom került új helyre${r.rooms?`, ${r.rooms} teremcsere`:''}`, 4500); }
+function varUndo(){ const V=VAR; if(!V||!V.applied||E.at!==V.at||undo[undo.length-1]!==V.batch) return toast('Közben más is változott az órarenden, ezért innen már nem vonható vissza. Használd a Kézi módosítások nézetet.', 6000);
+  if(V.consIn){ const ids=new Set(V.cons.map(c=>c.id)); E.cons=E.cons.filter(c=>!ids.has(c.id)); V.consIn=false; }
+  V.applied=null; undoLast(); V.at=E.at; render(true); }
+const VARCOLS=[['hard','Kemény hiba',1,''],['soft','Figyelmeztetés',1,''],['cohDays','Évfolyam-nap',1,''],['teaDays','Oktatói nap',1,''],['szabad','Szabad hétvége',0,''],['holes','Lyukasóra',1,''],['long8','8 tanóránál hosszabb nap',1,''],['online','Online arány',-1,'%']];
+function varHtml(kind){ const V=VAR; if(!V||V.kind!==kind) return ''; const kies=kind==='kies', done=V.runs.filter(r=>r.all==='kesz'), stale=!V.fut&&E.at!==V.at;
+  const bestOf=k=>{ const c=VARCOLS.find(x=>x[0]===k); if(c[2]<0||done.length<2) return null; const v=done.map(r=>r.M[k]); return c[2]?Math.min(...v):Math.max(...v); };
+  const cell=(M,k,r)=>{ const c=VARCOLS.find(x=>x[0]===k), v=M[k]; if(v==null) return '<td class="num">–</td>'; const d=r?v-V.base[k]:0, good=c[2]<0?null:(c[2]?d<0:d>0);
+    return `<td class="num">${r&&bestOf(k)===v&&done.some(x=>x.M[k]!==v)?`<b class="vbest" title="a változatok közül a legjobb">${v}${c[3]}</b>`:v+c[3]}${d?` <small class="${good==null?'':good?'jo':'rossz'}">${d>0?'+':'−'}${Math.abs(d)}</small>`:''}</td>`; };
+  const row=r=>{ const act=V.applied===r.id;
+    if(r.all!=='kesz') return `<tr><td><b>${esc(r.name)}</b><div class="hlp">${esc(r.desc)}</div></td><td colspan="${VARCOLS.length+2}">${r.all==='hiba'?`<span class="tag bad">Nincs megoldás</span> ${esc(r.hiba)}${kies?'. Ezzel a megkötéssel a kiesett órák nem helyezhetők el; nézd meg a többi megoldást.':''}`:`<span class="st" role="status" data-varst="${esc(r.id)}">${varStat(r)}</span>`}</td></tr>`;
+    return `<tr class="${act?'vsel':''}"><td><b>${esc(r.name)}</b>${act?' <span class="tag ok">Ez lépett életbe</span>':''}${r.megallt?' <span class="tag warn">leállítva</span>':''}${r.relaxed?' <span class="tag bad" title="A feltételek csak úgy teljesültek, hogy az oktatók péntek/szombat igénye puha feltétel volt">napigény sérül</span>':''}<div class="hlp">${esc(r.desc)}</div></td>
+      <td class="num"><b>${r.moved}</b>${r.rooms?`<div class="hlp">+${r.rooms} teremcsere</div>`:''}${kies?`<div class="hlp">${r.cohs} évfolyamot érint</div>`:''}</td>${VARCOLS.map(c=>cell(r.M,c[0],r)).join('')}
+      <td class="num" style="white-space:nowrap"><button class="link" data-act="varopen" data-id="${esc(r.id)}" aria-expanded="${V.nyitva===r.id}">${V.nyitva===r.id?'Elrejtés':'Mi mozdul?'}</button> ${act?'':`<button class="${kies?'pbtn':'ibtn'}" data-act="varapply" data-id="${esc(r.id)}" ${V.fut||stale?'disabled':''}>Ezt választom</button>`}</td></tr>`; };
+  const o=V.runs.find(r=>r.id===V.nyitva&&r.all==='kesz'), ap=V.runs.find(r=>r.id===V.applied);
+  return `<div class="varbox" id="var-${kind}">
+    ${V.fut?`<div class="runrow" style="margin-bottom:8px"><button class="pbtn" disabled>Keresés folyamatban…</button><button class="ibtn" data-act="varstop">Leállítás</button><span class="st">${done.length} / ${V.runs.length} kész. A megnyitott órarend közben nem változik.</span></div>`:''}
+    ${stale?'<p class="txt"><span class="tag warn">Elavult</span> Az órarend a keresés óta módosult, ezért ezekből az eredményekből már nem lehet választani. Indítsd el újra a keresést.</p>':''}
+    ${ap?`<p class="txt"><span class="tag ok">Életbe lépett</span> <b>${esc(ap.name)}</b>: ${ap.moved} alkalom került új helyre.${kies?' A kiesés eseti korlátozásként is bekerült, így a későbbi újratervezés sem tesz órát ezekre a napokra.':''} <button class="link" data-act="varundo">Visszavonás</button></p>
+      ${kies?`<div class="runrow" style="margin:0 0 10px"><span class="st">Következő lépés, az értesítők és a Neptunban átírandó sorok már készen vannak:</span><button class="ibtn" data-act="vargo" data-tab="hallg">Hallgatói értesítők</button><button class="ibtn" data-act="vargo" data-tab="okt">Oktatói értesítők</button><button class="ibtn" data-act="vargo" data-tab="neptun">Neptun-lista</button></div>`:''}`:''}
+    <div class="scroll"><table class="vartab"><thead><tr><th>${kies?'Megoldás':'Változat'}</th><th class="num">Áthelyezett alkalom</th>${VARCOLS.map(c=>`<th class="num">${c[1]}</th>`).join('')}<th></th></tr></thead><tbody>
+      <tr><td><b>Mostani órarend</b><div class="hlp">${kies?'a kiesés előtt':'ehhez képest látszanak a változások'}</div></td><td class="num">–</td>${VARCOLS.map(c=>cell(V.base,c[0],null)).join('')}<td></td></tr>
+      ${V.runs.map(row).join('')}</tbody></table></div>
+    <p class="was" style="margin:8px 0 0">A kis számok a mostani órarendhez mért változást mutatják (kék: javult, piros: romlott), a vastag érték a változatok közül a legjobb. A „Szabad hétvége” az évfolyamok teljesen szabad hétvégéinek összege. ${V.fut?'':'<button class="link" data-act="vardrop">Az eredmények elvetése</button>'}</p>
+    ${o?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>${esc(o.name)}: áthelyezett alkalom</th><th>Oktató</th><th>Évfolyamok</th><th>Honnan</th><th>Hová</th></tr></thead><tbody>${o.list.slice(0,60).map(x=>`<tr class="row" data-s="${x[0]}"><td><b>${esc(x[1])}</b></td><td>${esc(x[2])}</td><td>${esc(x[5])}</td><td>${x[3]}</td><td><b>${x[4]}</b></td></tr>`).join('')||'<tr><td colspan="5" class="was">Egy alkalom sem mozdul.</td></tr>'}</tbody></table></div>${o.list.length>60?`<p class="was">és még ${o.list.length-60} alkalom.</p>`:''}`:''}</div>`; }
+// 1. Változatok más-más céllal: minden előbeállítás egy keresés (és a mostani egyéni beállítás, ha egyikkel sem egyezik).
+// „Kevés áthelyezéssel” módban egy áthelyezés ára egy tanítási napnyi (100): ennél drágábban a változatok alig térnének el egymástól.
+function varGoals(){ if(optRun||varBusy()) return; const keep=S.opt, mode=S.varMode==='min'?'min':'full', secs=Math.max(5, Math.min(300, +S.varSecs||20)), specs=[], own=!presetNow();
+  try{ for(const p of PRESETS){ S.opt=Object.assign({}, keep, mode==='min'?{stab:100}:{}); for(const g of GOALS) goalSet(g[0], p[3][g[0]]??2); specs.push({id:p[0], name:p[1], desc:p[2], P:buildProblem(mode), secs}); }
+    S.opt=mode==='min'?Object.assign({}, keep, {stab:100}):keep; if(own) specs.unshift({id:'sajat', name:'A mostani beállításod', desc:'A „Mi a fontos?” csúszkák mostani, egyéni állása.', P:buildProblem(mode), secs}); }
+  finally{ S.opt=keep; }
+  varStart('cel', specs, []); }
+function varGoalsHtml(bea){ const busy=!!optRun||varBusy(), n=PRESETS.length+(presetNow()?0:1), secs=Math.max(5, Math.min(300, +S.varSecs||20));
+  return `<div class="split"><h3 class="sub3">Változatok egymás mellett <small>itt, a böngészőben · a megnyitott órarend csak a választásodra változik</small></h3>
+    <p class="was" style="margin:0 0 8px">Nem kell előre eldöntened, mi a fontos: egy gombnyomásra ${n} órarend készül, mindegyik más céllal (${PRESETS.map(p=>esc(p[1].toLowerCase())).join(', ')}). A mutatóik egy táblázatban látszanak egymás mellett, és azt választod, amelyik a legjobban tetszik.</p>
+    <div class="runrow"><button class="pbtn" data-act="vargoals" ${busy||bea?'disabled':''}>${n} változat készítése</button>
+      <label for="var-mode">Mennyit változhat az órarend?</label><select id="var-mode" data-var="varMode"><option value="full" ${S.varMode==='min'?'':'selected'}>Szabadon átrendezhető (tervezéskor)</option><option value="min" ${S.varMode==='min'?'selected':''}>Kevés áthelyezéssel (közzététel után)</option></select>
+      <label for="var-secs">Idő változatonként (mp)</label><input type="number" class="nin" id="var-secs" data-var="varSecs" min="5" max="300" value="${secs}">
+      <span class="st">${VARMAX>1?`egyszerre ${Math.min(VARMAX,n)} keresés fut, kb. ${Math.ceil(n/VARMAX)*secs} mp`:`kb. ${n*secs} mp`}</span></div>
+    ${varHtml('cel')}</div>`; }
+// 2. Kiesett egy oktató: a megadott napokon az oktató nem tud órát tartani. Három megoldás készül, egyre több mozgástérrel.
+function kiesState(){ const L=D.versions.opt, teas=[...new Set(L.map(s=>s.o))].sort((a,b)=>tname(a).replace(/^Dr\. /,'').localeCompare(tname(b).replace(/^Dr\. /,''),'hu'));
+  const k=S.kies=Object.assign({who:'', days:[], from:-1}, S.kies||{}); if(!teas.includes(k.who)) k.who=teas[0]||'';
+  if(!Number.isInteger(k.from)||k.from<0||k.from>=D.dates.length){ const ma=new Date().toISOString().slice(0,10), i=D.dates.findIndex(x=>x>=ma); k.from=i<0?0:i; }
+  const mine=L.filter(s=>s.o===k.who), nap={}; for(const s of mine) if(s.d>=k.from) (nap[s.d]=nap[s.d]||[]).push(s);
+  k.days=(Array.isArray(k.days)?k.days:[]).filter(d=>d in nap); return {k, teas, nap, mine}; }
+function kiesStart(){ if(optRun||varBusy()) return; const {k, nap}=kiesState(); if(!k.days.length) return toast('Jelöld be, mely napokon esik ki az oktató', 3500);
+  const now=Date.now(), cons=k.days.map((d,j)=>({id:'k'+now+'-'+j, type:'tea', who:k.who, d, t0:0, t1:12, note:'kiesett oktató'})), hit=new Set(k.days.flatMap(d=>nap[d].map(s=>s.i)));
+  const keep=S.opt, n0=E.cons.length, specs=[], past=(1<<k.from)-1; E.cons.push(...cons);
+  // A pótlásnál az oktató péntek/szombat igénye csak szempont (költség), nem feltétel: különben egyetlen pótlás sok más órát mozdítana el.
+  const mk=(id,name,desc,stab,only)=>{ S.opt=Object.assign({}, keep, {stab}); const P=buildProblem('min');
+    for(const s of P.sessions){ if(hit.has(s.i)){ s.locked=false; s.allow2&=~past; s.allow=s.allow2; } else if(only||s.d0<k.from) s.locked=true; else { const itt=1<<s.d0; s.allow=(s.allow&~past)|itt; s.allow2=(s.allow2&~past)|itt; } }      // a többi óra a mostani napján akkor is maradhat, ha az nem a kért napja: a kiesés miatt ne induljon átrendezés
+    P.tries=12; specs.push({id, name, desc, P, secs:8}); };
+  try{ mk('csak','Csak a kiesett órák mozdulnak','Minden más óra a helyén marad; a kiesett órák a szabad helyekre kerülnek.',1000,true);
+    mk('keves','A lehető legkevesebb áthelyezés','Más óra is elmozdulhat, de csak akkor, ha enélkül a kiesett órának nem jut hely.',1000,false);
+    mk('jobb','Jobb beosztás, több áthelyezéssel','Néhány további óra is elmozdulhat, ha így kevesebb tanítási nap vagy rövidebb nap adódik.',300,false); }
+  finally{ S.opt=keep; E.cons.length=n0; }
+  varStart('kies', specs, cons); }
+function kiesHtml(bea){ const {k, teas, nap}=kiesState(), busy=!!optRun||varBusy(), days=Object.keys(nap).map(Number).sort((a,b)=>a-b), n=k.days.reduce((x,d)=>x+nap[d].length,0);
+  return `<div class="split"><h3 class="sub3">Kiesett egy oktató <small>megbetegedett, elutazik, mégsem ér rá · a program megoldásokat ajánl</small></h3>
+    <p class="was" style="margin:0 0 8px">Add meg, ki és mely napokon nem tud órát tartani. A program három megoldást keres a kiesett órák pótlására, a lehető legkevesebb áthelyezéssel; a megnyitott órarend csak akkor változik, amikor kiválasztod az egyiket. A pótlásnál az oktató péntek/szombat igényét a program igyekszik betartani, de nem köti: ha a pótlás csak a másik napra fér el, az a „Figyelmeztetés” oszlopban és az Ellenőrzés nézetben látszik.</p>
+    <div class="consform"><div><label for="kies-who">Oktató</label><select id="kies-who" data-kies="who">${teas.map(t=>`<option value="${esc(t)}" ${t===k.who?'selected':''}>${esc(tname(t))}</option>`).join('')}</select></div>
+      <div><label for="kies-from">Legkorábbi nap, ahová óra kerülhet</label><select id="kies-from" data-kies="from">${D.dates.map((x,i)=>`<option value="${i}" ${i===k.from?'selected':''}>${dShort(i)} ${DAYN[i%2]}</option>`).join('')}</select></div></div>
+    <p class="was" style="margin:6px 0 4px">Az ennél korábbi napok órái a helyükön maradnak, és korábbra semmi sem kerül (félév közben ez a mai nap).</p>
+    <fieldset class="kiesnap"><legend>Mely napokon esik ki?</legend>${days.length?days.map(d=>`<label class="chk"><input type="checkbox" data-kiesday="${d}" ${k.days.includes(d)?'checked':''}> ${dLong(d)} <span class="was">· ${nap[d].length} alkalom, ${nap[d].reduce((x,s)=>x+s.l,0)} tanóra: ${esc([...new Set(nap[d].map(s=>s.s))].join(', '))}</span></label>`).join(''):'<span class="was">Ennek az oktatónak ettől a naptól nincs órája.</span>'}</fieldset>
+    <div class="runrow" style="margin-top:8px"><button class="pbtn" data-act="kiesrun" ${busy||bea||!k.days.length?'disabled':''}>Megoldások keresése</button><span class="st">${k.days.length?`${n} alkalmat kell áthelyezni · kb. ${Math.ceil(3/VARMAX)*8} mp`:'Jelölj be legalább egy napot.'}</span></div>
+    ${varHtml('kies')}</div>`; }
+/* ---------- naptárfájl (.ics): egy oktató órái Outlookba, Google Naptárba ---------- */
+// Időzóna: Europe/Budapest, a fájl maga írja le (VTIMEZONE), ezért a naptárprogram a nyári időszámítást is jól kezeli. Az esemény azonosítója (UID)
+// a félév első napjából, a tárgyból, az oktatóból, az évfolyamokból és az alkalom időrendi sorszámából áll, így a módosított órarend újbóli betöltése
+// a legtöbb naptárban frissíti a régi bejegyzést. A közzétételi csomag (kozzetesz.py, naptarak) ugyanígy képezi, a két forrás fájljai felcserélhetők.
+const ICSTZ=['BEGIN:VTIMEZONE','TZID:Europe/Budapest','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+function icsText(list, cim, stamp){ const q=t=>String(t??'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'), hm=x=>{ const [h,m]=x.split(':').map(Number); return pad(h)+pad(m)+'00'; };
+  const st=(stamp||new Date()).toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''), out=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Levelezos orarend//HU','CALSCALE:GREGORIAN','METHOD:PUBLISH','X-WR-CALNAME:'+q(cim),'X-WR-TIMEZONE:Europe/Budapest',...ICSTZ];
+  const sorsz={};
+  for(const s of list.slice().sort((a,b)=>a.d-b.d||a.t-b.t)){ const dt=D.dates[s.d].replace(/-/g,''), taj=isTaj(s), kulcs=[D.dates[0], s.c, s.o, s.h.join('+')].join('-'); sorsz[kulcs]=(sorsz[kulcs]||0)+1;
+    out.push('BEGIN:VEVENT','UID:'+fileSafe(kulcs+'-'+sorsz[kulcs])+'@levelezos-orarend','DTSTAMP:'+st,
+      `DTSTART;TZID=Europe/Budapest:${dt}T${hm(D.slots[s.t])}`, `DTEND;TZID=Europe/Budapest:${dt}T${hm(endT(s.t+s.l-1))}`, 'SUMMARY:'+q(s.n+(s.z?' (ZH)':'')),
+      'LOCATION:'+q(s.m===1?(s.r||'személyes, terem később'):s.m===0?'online (Teams)':''),
+      'DESCRIPTION:'+q([`Évfolyamok: ${s.h.join(', ')}`, taj?'':`Tárgykód: ${s.c}`, `Oktató: ${tname(s.o)}`, `Forma: ${modeName(s.m)}`, `${s.l} tanóra`+(s.z?', zárthelyi':''), `${FELEV.nev}, levelező tagozat`].filter(Boolean).join('\n')), 'END:VEVENT'); }
+  out.push('END:VCALENDAR');
+  // egy sor legfeljebb 75 bájt (UTF-8); a folytatósor szóközzel kezdődik
+  const enc=new TextEncoder(), fold=l=>{ const r=[]; let cur='', n=0; for(const ch of l){ const b=enc.encode(ch).length; if(n+b>(r.length?74:75)){ r.push(cur); cur=''; n=0; } cur+=ch; n+=b; } r.push(cur); return r.join('\r\n '); };
+  return out.map(fold).join('\r\n')+'\r\n'; }
+const fileSafe=t=>String(t).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'orarend';
+function icsSave(o){ const list=D.versions.opt.filter(s=>s.o===o); if(!list.length) return toast('Ennek az oktatónak nincs órája a javaslatban');
+  saveFile('orarend_'+fileSafe(tname(o))+'.ics', icsText(list, `Levelezős órarend – ${tname(o)} (${FELEV.rovid})`), 'text/calendar'); toast(`Naptárfájl: ${list.length} alkalom. Megnyitva az Outlook vagy a Google Naptár veszi fel.`, 4500); }
 /* ---------- indító: a saját gépen futó megoldó elérése (orarend.bat, program/indito.py) ---------- */
 // Az indító ?ind=kapu.kulcs paraméterrel nyitja meg a lapot. A kulcs a helyi tárolóba kerül, így a később megnyitott órarendek is elérik a programot.
 // A kérések csak a saját gépre (127.0.0.1) mennek; kulcs nélkül a lap meg sem próbálja.
@@ -1278,7 +1432,7 @@ function muvPart(kind){ const st=IND.st, ok=IND.state==='ok'&&!!st, H=ok&&st.hel
   if(mod==='kozzetesz'){ const hard=analyze('opt').M.hard, n=nEdits();
     let s=`<p class="txt" style="margin:0 0 10px">A csomag a <b>most megnyitott órarendből</b> készül${n?`, a ${n} kézi módosítással együtt`:''}.${hard?` <span class="tag bad">${hard} kemény hiba</span> Az órarendben ütközés van: közzététel előtt nézd meg az <a href="#ellenorzes">Ellenőrzés</a> nézetet.`:''}${D.minta?' <span class="tag warn">Minta-adatok</span> Ez a kitalált minta-órarend, a csomag is annak jelölve készül.':''}</p>`;
     s+=busy?running():`<div class="runrow">${btn('Közzétételi csomag készítése','')}</div>`; s+=fail();
-    if(!busy&&mine&&v.ok) s+=`<div class="indres"><p class="txt"><span class="tag ok">Kész</span> Elkészült <b>${v.fajlok}</b> fájl (képzésenként Excel és PDF, oktatói órarend, Neptun-rögzítési lista). <button class="link" data-act="muvopen" data-mit="kozzetetel">A csomag mappájának megnyitása</button></p><p class="was" style="margin:4px 0 0">${esc(v.mappa)}</p>
+    if(!busy&&mine&&v.ok) s+=`<div class="indres"><p class="txt"><span class="tag ok">Kész</span> Elkészült <b>${v.fajlok}</b> fájl (képzésenként Excel és PDF, oktatói órarend, Neptun-rögzítési lista), és oktatónként egy naptárfájl az <b>oktatoi_naptarak</b> mappában. <button class="link" data-act="muvopen" data-mit="kozzetetel">A csomag mappájának megnyitása</button></p><p class="was" style="margin:4px 0 0">${esc(v.mappa)}</p>
       ${v.pdf_hiany?`<p class="txt"><span class="tag warn">PDF nem készült</span> ${esc(v.pdf_hiany)}.</p>`:''}${v.figyelmeztetesek&&v.figyelmeztetesek.length?`<p class="txt" style="margin-bottom:4px"><span class="tag warn">${v.figyelmeztetesek.length} figyelmeztetés</span> Ezeket közzététel előtt érdemes átnézni (a csomag OSSZEFOGLALO.txt fájljában is benne vannak):</p>${muvRep(v.figyelmeztetesek)}`:'<p class="txt">Figyelmeztetés nincs.</p>'}</div>`;
     else if(can&&h.kozzetetel) s+=`<p class="was" style="margin:8px 0 0">Legutóbbi csomag: ${muvDate(h.kozzetetel)}. ${open('kozzetetel','A mappa megnyitása')}</p>`;
     return s; }
@@ -1297,7 +1451,7 @@ function viewOps(){ const o=S.mv=Object.assign({hatarido:'', kapcsolat:''}, S.mv
   ${step(5,'Az órarend alakítása',`<p class="txt" style="margin:0">Az órarendet a felület többi nézetében nézed át és igazítod: <a href="#ellenorzes">Ellenőrzés</a> (ütközések), kézi áthelyezés a rácsokon a Szerkesztés gombbal, <a href="#igenyek">Igények</a>, és a <a href="#beallitasok">Beállítások</a> nézetben az újratervezés és az optimalizálás (a gyors változat a böngészőben, az alapos a saját gépen fut).</p>`)}
   ${step(6,'Közzététel',`<p class="txt">Egy kattintással elkészül minden, ami a közzétételhez kell: képzésenként Excel és PDF, az oktatók órarendje és a Neptun-rögzítési lista. A megnyitott órarend nem változik. Ha a közzétett órarend később módosul, a <a href="#valtozasok">Közzététel óta változott</a> nézet adja az értesítőket.</p><div data-ind="muv-kozzetesz"></div>`)}
   <p class="was" style="margin:2px 4px">A program frissítése továbbra is a program mappájában lévő <b>frissit.bat</b> fájllal történik (utána az asztali ikon már az új változatot indítja). <span id="verzio-sor-muv">${verLine()}</span></p>`; }
-function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastRun;
+function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, vb=varBusy(), r=lastRun;
   const num=(k,lab,help,min,max)=>`<tr><td><label for="opt-${k}"><b>${lab}</b></label><div class="hlp">${help}</div></td><td class="num"><input type="number" class="nin" id="opt-${k}" data-opt="${k}" min="${min}" max="${max}" step="1" value="${esc(o[k])}"></td><td class="num dflt">${OPTDEF[k]}</td></tr>`;
   const row=(lab,k,lower=true,unit='')=>{ const a=r.before[k], b=r.after[k]; if(a==null||b==null) return ''; const d=b-a; return `<tr><td>${lab}</td><td class="num">${a}${unit}</td><td class="num"><b>${b}${unit}</b></td><td class="num">${d?`<span class="tag ${(lower?d<0:d>0)?'ok':'bad'}">${d>0?'+':'−'}${Math.abs(d)}${unit}</span>`:'–'}</td></tr>`; };
   let res='';
@@ -1331,8 +1485,9 @@ function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastR
       <div style="flex:1 1 180px"><label for="cons-note">Megjegyzés</label><input type="text" id="cons-note" maxlength="200" placeholder="például: kari rendezvény"></div>
       <div><button class="ibtn" data-act="consadd">Korlátozás felvétele</button></div></div>
     ${consRows?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Korlátozás</th><th>Hatása a javaslatra</th><th></th></tr></thead><tbody>${consRows}</tbody></table></div>`:'<p class="was" style="margin:10px 0 0">Még nincs eseti korlátozás.</p>'}
+    ${kiesHtml(bea)}
     <div class="split"><h3 class="sub3">Gyors újratervezés <small>itt, a böngészőben · néhány másodperc · visszavonható</small></h3>
-    <div class="runrow"><button class="pbtn" data-act="runmin" ${run||bea?'disabled':''}>${run?'Fut…':'Gyors újratervezés indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
+    <div class="runrow"><button class="pbtn" data-act="runmin" ${run||vb||bea?'disabled':''}>${run?'Fut…':'Gyors újratervezés indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
       <label for="opt-stab-sel">Mennyire maradjon a mostani órarend?</label><select id="opt-stab-sel" data-opt="stab">${(STABS.some(x=>x[0]===+o.stab)?STABS:[...STABS,[+o.stab,`Egyéni érték (${+o.stab})`]]).map(([v,l])=>`<option value="${v}" ${v===+o.stab?'selected':''}>${esc(l)}</option>`).join('')}</select>
       <span class="st">${hit?`${hit} alkalom sért korlátozást`:''}</span>${run&&optRun.mode==='min'?'<span id="optprog" class="st" role="status"></span>':''}</div>
     <p class="was" style="margin:8px 0 0">Az alapérték mellett a program csak akkor mozdít el egy órát, ha ezzel legalább három tanítási napot megtakarít. „Szabadon átrendezheti”: már egy napnyi nyereségért is mozdít. „Ragaszkodjon”: csak azt mozdítja el, ami a korlátozások miatt nem maradhat. Az alapos változat is ezzel számol.</p>
@@ -1347,9 +1502,10 @@ function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastR
     <label class="chk"><input type="checkbox" id="opt-lock" data-opt="lock" ${o.lock?'checked':''}> A kézi módosítások rögzítve maradnak (az optimalizáló nem mozdítja el őket; amit korábban ő maga helyezett át, azt igen)</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="opt-hardpref" data-opt="hardpref" ${o.hardpref?'checked':''}> Az oktatók péntek/szombat igénye kemény feltétel</label>
     ${goalsHtml()}
+    ${varGoalsHtml(bea)}
     <div class="split"><h3 class="sub3">Gyors rendrakás <small>itt, a böngészőben · másodpercek · visszavonható</small></h3>
     <p class="was" style="margin:0 0 8px">Csak akkor változtat, ha jobbat talált. Kézi módosítások utáni rendrakásra és a súlyok kipróbálására való; néhány szabálytalanságot magától kijavít.</p>
-    <div class="runrow"><button class="pbtn" data-act="runopt" ${run||bea?'disabled':''}>${run?'Fut…':'Gyors rendrakás indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
+    <div class="runrow"><button class="pbtn" data-act="runopt" ${run||vb||bea?'disabled':''}>${run?'Fut…':'Gyors rendrakás indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
       <label for="opt-secs">Futási idő (mp)</label><input type="number" class="nin" id="opt-secs" data-opt="secs" min="3" max="300" value="${esc(o.secs)}">
       ${run&&optRun.mode==='min'?'':'<span id="optprog" class="st" role="status"></span>'}</div>
     ${r&&r.mode==='min'?'':res}</div>
@@ -1403,6 +1559,9 @@ function viewHelp(){ const sec=(id,h,body)=>`<section class="card" id="h-${id}">
   ${sec('ujfelev','Új félév indítása',`<p>Új félévnél az adatok egyetlen Excel-munkafüzetből töltődnek be. A <b>helyi_optimalizalo</b> mappában lévő <b>felev_adatok.xlsx</b> a mostani félév adataival kitöltött minta: ezt kell átírni.</p><ol><li><b>Naptár</b> lap: a tanítási napok, hétvégénként egy péntek és egy szombat. A kieső hétvégék kimaradnak.</li><li><b>Évfolyamok</b> lap: minden évfolyam a becsült létszámával. Új szak vagy évfolyam itt kap sort.</li><li><b>Termek</b> lap: terem, férőhely, típus (előadó, gépterem, speciális).</li><li><b>Oktatók</b> lap: monogram, név, és a napok, amikor nem ér rá.</li><li><b>Tárgyak</b> lap: soronként egy tárgy egy oktatóval. Évfolyamok és típus (például MI BSc 2:K; PI BSc 2:KV), órabontás (például 6+6+4ZH), forma, terem, napigény, rögzített napok. Ezt az oktatói kitöltésekből kell összeállítani.</li><li>Indítsd el a <b>betolt.bat</b> fájlt. Először ellenőriz: ha hibát talál (ismeretlen oktató vagy évfolyam, hibás órabontás, el nem férő óraszám), felsorolja, és semmit sem változtat. Ha minden rendben, megerősítést kér, a régi adatkészletet és órarendet archiválja, majd elkészíti az első órarendet, és megnyitja a böngészőben.</li><li><b>Kész órarend mellett</b> is javíthatod a munkafüzetet (új tárgy, új tiltott nap, más terem vagy létszám): a <b>betolt.bat</b> ilyenkor megtartja az órarendet. Ami nem változott, a helyén marad, csak az új és a megváltozott alkalmak kapnak helyet, és az mozdul el, ami az új feltételek miatt nem maradhat. Ha az alkalmak több mint fele megváltozott, új órarend készül.</li><li>A megnyílt felületen finomíts: Ellenőrzés, kézi áthelyezés, rögzítés, súlyok, majd a Beállítások nézetben gyors rendrakás vagy teljes optimalizálás (az utóbbi az <b>orarend.bat</b> elindítása után a böngészőből is indítható, vagy mentett beállításokkal a <b>futtat.bat</b>.</li></ol><p><b>Év közbeni változás.</b> Új tárgyat, új oktatót vagy új évfolyamot az <b>Igények</b> nézet „+ Új tárgy” gombjával is felvehetsz, meglévő tárgynál pedig a Szerkesztés gombbal cserélhető az oktató, írható át az órabontás, vagy törölhető a tárgy. Ha sok a változás, egyszerűbb a munkafüzetet átírni és újra betölteni. Új terem csak a munkafüzetben vehető fel.</p><p>A betöltés után a régi félévhez mentett beállításfájlokat a program felismeri és kihagyja.</p>`)}
   ${sec('igenyek','Oktatói igények megtekintése és szerkesztése',`<p>Az <b>Igények</b> nézet tárgyanként mutatja, mit kért az oktató: az órabontást (a sötét blokk a ZH), a formát, a termet, a napigényt, a tiltott és a rögzített napokat, és azt, hogy a javaslat teljesíti-e.</p><ol><li>A sor végén a <b>Szerkesztés</b> gomb megnyitja az űrlapot.</li><li>Az órabontásban állítsd az alkalmak hosszát, jelöld a ZH-t, adj hozzá vagy törölj alkalmat, és ha kell, rögzíts napot.</li><li>Állítsd be a formát, a termet és a napigényt, a tiltott napokat pedig kattintással jelöld ki.</li><li><b>Mentés</b> után az órarend rögtön ellenőrzi az új igényt. Az új alkalom az első szabad, szabályos helyre kerül. Ha kemény hiba keletkezik, a Beállítások nézet újratervezése a legkevesebb mozgatással rendbe teszi.</li></ol><p>A módosított igény a többi változtatással együtt mentődik, bekerül a beállításfájlba, így a helyi optimalizáló is ezzel számol. Az eredeti igény soronként visszaállítható.</p>`)}
   ${sec('ujraterv','Újratervezés, ha közbejön valami',`<p>Kész órarendnél is előfordul, hogy egy termet más lefoglal, egy oktató mégsem ér rá, vagy kiesik egy nap. Ilyenkor:</p><ol><li>A <b>Beállítások</b> nézet tetején vedd fel az akadályt eseti korlátozásként (terem, oktató, évfolyam vagy mindenki; nap és időszak).</li><li>A táblázat rögtön megmutatja, hány órát érint. Az érintett órák az Ellenőrzésben hibaként szerepelnek, a rácsokon a tiltott sáv pirosan csíkozott.</li><li>A <b>Gyors újratervezés indítása</b> gomb megkeresi azt a megoldást, amely a legkevesebb órát mozdítja el. Ha elég termet cserélni, csak azt teszi. Az eredmény alatt felsorolja, mi honnan hová került, és egy lépésben visszavonható.</li></ol><p>Ha egy órát semmiképp nem szeretnél elmozdítani, szerkesztés módban kattints rá, és válaszd a <b>Rögzítés ezen a helyen</b> gombot. A rögzített órát pontozott keret jelzi. A korlátozások és a rögzítések a módosításokkal együtt mentődnek.</p>`)}
+  ${sec('kieses','Kiesett egy oktató',`<p>Ha egy oktató megbetegszik, elutazik, vagy mégsem ér rá egy-két napon, a <b>Beállítások</b> nézet „Kiesett egy oktató” része megoldásokat ajánl.</p><ol><li>Válaszd ki az oktatót, és jelöld be, mely napokon esik ki. A „Legkorábbi nap, ahová óra kerülhet” előtti órák a helyükön maradnak, és korábbra semmi sem kerül.</li><li>A <b>Megoldások keresése</b> néhány másodperc alatt három megoldást készít: <b>csak a kiesett órák mozdulnak</b>; <b>a lehető legkevesebb áthelyezés</b> (más óra csak akkor mozdul, ha muszáj); <b>jobb beosztás, több áthelyezéssel</b>. A megnyitott órarend közben nem változik.</li><li>A táblázatban hasonlítsd össze őket; a „Mi mozdul?” felsorolja az áthelyezéseket. Az <b>Ezt választom</b> gomb lépteti életbe a megoldást, és a kiesést eseti korlátozásként is felveszi.</li><li>A választás után megjelenő gombok a kész hallgatói és oktatói értesítőkhöz, illetve a Neptun-listához visznek. A „Visszavonás” a megoldást és a korlátozást is visszaveszi.</li></ol>`)}
+  ${sec('valtozatok','Változatok egymás mellett',`<p>Ha nem tudod előre, melyik szempont mennyit ér, a <b>Beállítások</b> nézet „Változatok egymás mellett” része minden előbeállítással elkészít egy órarendet ugyanabból a kiinduló állapotból, és a mutatóikat egy táblázatban mutatja meg: áthelyezett alkalmak, kemény hibák, évfolyam- és oktatói napok, szabad hétvégék, lyukasórák, hosszú napok, online arány. A kis számok a mostani órarendhez mért változást jelzik, a vastag érték a változatok közül a legjobb.</p><p>Amíg nem választasz, a megnyitott órarend nem változik. Az <b>Ezt választom</b> gomb lépteti életbe a változatot; a választás a Kézi módosítások nézetben látszik, visszavonható (Ctrl+Z), és utána másik változatra is átválthatsz. Közzétett órarendnél állítsd a „Mennyit változhat az órarend?” választót „Kevés áthelyezéssel” állásra. A változatok a böngészős gyors keresővel készülnek: a legjobbnak látszó céllal utána érdemes a teljes optimalizálást is lefuttatni.</p>`)}
+  ${sec('naptar','Oktatói naptárfájl',`<p>Az <b>Oktató</b> nézet címsorában a <b>Naptárfájl</b> gomb a kiválasztott oktató óráit naptárfájlba (.ics) menti. A fájlt megnyitva az Outlook, a Google Naptár vagy a telefon naptára felveszi az órákat: időpont, tárgy, évfolyamok, terem vagy „online (Teams)”. A közzétételi csomag <b>oktatoi_naptarak</b> mappájában minden oktatónak elkészül a saját fájlja, ezeket e-mailben küldheted el.</p><p>A fájl pillanatkép: ha az órarend változik, küldd el újra. A legtöbb naptár a korábban betöltött bejegyzéseket frissíti, nem kettőzi meg.</p>`)}
   ${sec('valtozas','Közzététel óta változott: értesítők, Neptun-lista',`<p>Ha a közzétett órarenden utólag módosítani kell, a <b>Közzététel óta változott</b> nézet megmutatja, mi mozdult, és kiket érint.</p><ol><li><b>Közzétételkor</b> nyomd meg a „Közzétett állapot rögzítése” gombot. A mostani órarend lesz a viszonyítási alap, és egy fájlba is mentődik (orarend-kozzetett-dátum.json): ezt tedd el a közzétett órarend mellé.</li><li>Ha később bármi változik (kézi áthelyezés, újratervezés, vagy új futás a helyi optimalizálóval), a nézet felsorolja az eltéréseket: régi és új nap, időpont, forma, terem, valamint az új és a törölt alkalmakat. Új futás eredményénél a „Viszonyítási változat betöltése” gombbal add meg az eltett fájlt vagy a közzétett órarend HTML-fájlját.</li><li><b>Hallgatói értesítők:</b> évfolyamonként egy kész szöveg, a „Másolás” gombbal a Neptun-üzenetbe illeszthető. <b>Oktatói értesítők:</b> ugyanez oktatónként. Az aláírás átírható.</li><li><b>Neptun-lista:</b> a Neptunban kézzel átírandó sorok tárgykód szerint, régi és új dátummal, idővel, teremmel. Excelbe másolható vagy CSV-be menthető.</li><li>Az értesítések kiküldése és a Neptun átírása után rögzítsd újra a közzétett állapotot, így a következő változásnál csak az újak látszanak.</li></ol><p>Az alkalmak tartalom szerint párosulnak (tárgykód, oktató, évfolyamok), ezért egy alkalom áthelyezése egyetlen változásként jelenik meg akkor is, ha közben a tárgy többi alkalma a helyén maradt.</p>`)}
   ${sec('ablak','Több ablak, több monitor',`<p>A fejléc <b>Új ablak</b> gombja második ablakot nyit, amelyet áthúzhatsz a másik monitorra. A két ablakban más-más nézet lehet nyitva, például balra egy évfolyam, jobbra az oktató órarendje vagy az Ellenőrzés. Az ablakok összehangoltan működnek: amit az egyikben áthelyezel, a másikban azonnal megjelenik. Egy óra részletei csak abban az ablakban nyílnak meg, ahol rákattintottál; a többi ablak nézete közben nem változik.</p><p>Ha a böngésző nem engedi az új ablakot megnyitni, nyisd meg kézzel ugyanazt az oldalt egy másik ablakban. Az összehangolás ugyanazon a gépen, ugyanabban a böngészőben működik.</p>`)}
   ${sec('helyi','Futtatás Claude nélkül',`<p>A böngésző minden funkciója önállóan működik: megtekintés, szűrés, szerkesztés, ellenőrzés, újratervezés és a böngészős optimalizálás is. A gépre mentett HTML-fájl internet nélkül is megnyitható.</p><p>A teljes, alaposabb optimalizáló a saját gépeden, a <b>helyi_optimalizalo</b> mappában van. Indítsd el ott az <b>orarend.bat</b> fájlt: megnyitja az órarendet, és a Beállítások nézet „Teljes optimalizálás indítása” és „Alapos újratervezés indítása” gombja a böngészőből indítja a programot. Böngésző nélkül is megy: mentsd fájlba a beállításokat, majd indítsd el a <b>futtat.bat</b> fájlt. Az első indítás telepíti a szükséges Python-csomagokat. A részletek a mappa OLVASSEL.txt fájljában vannak.</p>`)}
