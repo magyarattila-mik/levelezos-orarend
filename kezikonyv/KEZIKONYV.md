@@ -426,7 +426,7 @@ Ha nem tudod előre, melyik szempont mennyit ér, készíttess több órarendet 
 | Lyukasóra, 8 tanóránál hosszabb nap | A napok tömörsége és hossza |
 | Online arány | Az online tanórák aránya |
 
-A kis számok a mostani órarendhez mért változást jelzik (zöld: javult, piros: romlott), a vastag érték a változatok közül a legjobb. A **Mi mozdul?** felsorolja egy változat áthelyezéseit, az **Ezt választom** életbe lépteti. Amíg nem választasz, a megnyitott órarend nem változik; a választás a Kézi módosítások nézetben látszik, és egy lépésben visszavonható (Ctrl+Z). Választás után másik változatra is átválthatsz.
+A kis számok a mostani órarendhez mért változást jelzik (kék: javult, piros: romlott), a vastag érték a változatok közül a legjobb. A **Mi mozdul?** felsorolja egy változat áthelyezéseit, az **Ezt választom** életbe lépteti. Amíg nem választasz, a megnyitott órarend nem változik; a választás a Kézi módosítások nézetben látszik, és egy lépésben visszavonható (Ctrl+Z). Választás után másik változatra is átválthatsz.
 
 A „Mennyit változhat az órarend?” választó tervezéskor maradjon „Szabadon átrendezhető” álláson. Közzétett órarendnél válaszd a „Kevés áthelyezéssel” állást: ekkor minden áthelyezésnek ára van, és a változatok csak ott térnek el a mostanitól, ahol megéri. A változatonkénti idő másodpercben állítható; a keresések egyszerre futnak, annyi, amennyit a gép elbír. A legjobbnak látszó céllal utána érdemes a teljes optimalizálást is lefuttatni: állítsd be az előbeállítást, és indítsd el az alapos változatot.
 
