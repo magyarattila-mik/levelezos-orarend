@@ -146,10 +146,12 @@ A Tárgyak lap legfontosabb oszlopai:
 | --- | --- | --- |
 | Évfolyamok | `MI BSc 2:K; PI BSc 2:KV` | Kinek szól a tárgy; K kötelező, KV kötelezően választható. Az Évfolyamok lap neveit kell használni. |
 | Órabontás | `6+6+4ZH` | Az alkalmak hossza tanórában, sorrendben; a ZH jelöli a zárthelyit. |
-| Forma | mindegy, személyes, online | A ZH-s alkalom mindig személyes. |
+| Forma | mindegy, személyes, online, e-learning | A ZH-s alkalom mindig személyes. Az e-learning időpont nélküli tárgyat jelent. |
 | Terem | előadó, gépterem vagy egy terem neve | Speciális labort csak a név szerint kérő tárgy kap. |
 | Napigény | bármelyik, péntek, szombat | Az oktató kérése. |
 | Rögzített napok | `2027-02-19; ; 2027-04-09` | Alkalmanként, pontosvesszővel; az üres hely szabadon tervezhető. |
+
+**Időpont nélküli (e-learning) tárgy.** Írd a Forma oszlopba, hogy „e-learning”, az Órabontásba pedig az összes óraszámot (például 18). A tárgy nem kap órarendi alkalmat, de szerepel a közzétett Excel- és PDF-órarend tárgylistájában és a hallgatói HTML-órarendben. Az oktatói igényűrlapra nem kerül rá. Ha a munkafüzetben csak ilyen tárgy változott, a betöltés a kész órarendhez nem nyúl.
 
 **Szaktájékoztató.** Az Évfolyamok lapon az induló évfolyamnál írd a Szaktájékoztató oszlopba, hogy „igen” (vagy kötött formával „online”, „személyes”), a Szakfelelős oszlopba pedig a szakfelelős monogramját. A program ebből maga vesz fel egy 1 tanórás szaktájékoztatót az első hétvégére. Tavasszal csak az induló mesterszakoknál, ősszel minden induló évfolyamnál kell.
 
@@ -486,9 +488,12 @@ A közzétételi csomag egy lépésben készül el a `kozzetetel\ÉÉÉÉ-HH-NN_
 | `oktatoi_naptarak\` | Oktatónként egy naptárfájl (`.ics`) az oktató összes órájával |
 | `neptun_rogzites.xlsx` | Kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez, „Rögzítve” oszloppal a kipipáláshoz, és kurzusonkénti összesítő |
 | `pdf\` | Ugyanezek PDF-ben, fekvő A4, laponként egy oldal; a kari oldalra feltölthető |
+| `hallgatoi\` | Képzésenként egy önálló HTML-órarend a hallgatóknak; telefonon is jól olvasható, a kari oldalra feltölthető |
 | `OSSZEFOGLALO.txt` | Mi készült, miből, és a figyelmeztetések: átfedés, terem nélküli óra, létszám nagyobb a teremnél |
 
 **Oktatói naptárfájl.** Az `oktatoi_naptarak` mappa fájljait e-mailben küldheted el az oktatóknak. A fájlt megnyitva az Outlook, a Google Naptár vagy a telefon naptára felveszi az oktató összes óráját: időpont, tárgy, évfolyamok, terem vagy „online (Teams)”. Egyetlen oktató fájlja a böngészőből is menthető: az Oktató nézet címsorában a **Naptárfájl** gomb a kiválasztott oktató mostani óráit menti, a kézi módosításokkal együtt. Ha az órarend később változik, küldd el újra a fájlt: a legtöbb naptár a korábban betöltött bejegyzéseket frissíti, nem kettőzi meg. Az Outlook asztali változata megnyitáskor új naptárként is felveheti; ilyenkor a régit törölni kell.
+
+**Hallgatói órarend.** A `hallgatoi` mappa fájljai dupla kattintással, internet nélkül is megnyílnak. Fent a félév választható ki, alatta négy nézet van: Alkalmak (időrendben), Naptár, Félév és Tárgyak. Minden óránál látszik a tárgy neve és kódja, az oktató, a tárgy típusa, az online vagy személyes forma és a terem. Az elmúlt alkalmak halványak, a következő kiemelt. A hallgató elrejtheti a fel nem vett tárgyakat, és a látható órákat a saját naptárába mentheti. A fájl nem frissül magától: ha az órarend változik, az újat kell feltölteni.
 
 Böngészős gomb nélkül: a szerkesztősáv vagy a Beállítások nézet **Közzétételi csomag** gombja az `orarend-kozzetetel.json` fájlba menti a mostani órarendet (maradhat a Letöltések mappában), utána a `kozzetesz.bat` ebből vagy a legutóbbi futás eredményéből dolgozik, amelyik frissebb.
 

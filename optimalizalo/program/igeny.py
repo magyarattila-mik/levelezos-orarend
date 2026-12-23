@@ -58,6 +58,7 @@ def olvas(path):
     courses, seen = [], {}
     for i, r in rows('Tárgyak'):
         v = [_txt(x) for x in r]; code, name, mono = v[COL['Kód']], v[COL['Tárgy']], v[COL['Oktató (monogram)']]; w = f'Tárgyak {i}. sor ({name or code})'
+        if v[COL['Forma']].lower().replace('-', '') == 'elearning': continue        # időpont nélküli tárgy: nincs mit bekérni róla, a sora érintetlen marad
         if not code or mono not in tea: err.append(f'{w}: hiányzó kód vagy ismeretlen oktató („{mono}”).'); continue
         cohs = []
         for x in re.split(r'[;,]\s*', v[COL['Évfolyamok']]):
