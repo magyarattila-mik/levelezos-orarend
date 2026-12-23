@@ -104,6 +104,22 @@ class KisOrarend(unittest.TestCase):
         wb = openpyxl.load_workbook(os.path.join(self.tmp, 'ki', 'oktatok_orarendje.xlsx')); self.assertEqual(wb.sheetnames, ['MA', 'PB'])
         ws = wb['PB']; self.assertEqual(ws['B1'].value, 'Példa Borbála'); self.assertEqual(ws['F11'].value, 'ADATB1 [PB]\nMinta BSc 2, Minta BSc 4\nI.4.415')
 
+    def test_oktatoi_naptarfajlok(self):
+        self.assertEqual(self.r['naptarak'], ['Dr_Minta_Aladar.ics', 'Pelda_Borbala.ics'])
+        with open(os.path.join(self.tmp, 'ki', 'oktatoi_naptarak', 'Pelda_Borbala.ics'), 'rb') as f: nyers = f.read()
+        t = nyers.decode('utf-8'); sorok = t.split('\r\n')
+        self.assertEqual((sorok[0], sorok[-2], sorok[-1]), ('BEGIN:VCALENDAR', 'END:VCALENDAR', '')); self.assertNotIn('\n', t.replace('\r\n', ''))
+        self.assertLessEqual(max(len(s.encode('utf-8')) for s in sorok), 75)
+        egybe = t.replace('\r\n ', '')      # a tördelt sorok visszaillesztve
+        self.assertEqual(egybe.count('BEGIN:VEVENT'), 2); self.assertIn('BEGIN:VTIMEZONE', egybe)
+        self.assertIn('DTSTART;TZID=Europe/Budapest:20300209T080000', egybe); self.assertIn('DTEND;TZID=Europe/Budapest:20300209T093000', egybe)      # 2 tanóra 8:00-tól
+        self.assertIn('SUMMARY:Programozás I. (ZH)', egybe); self.assertIn('LOCATION:A227+A228', egybe)
+        self.assertIn('DESCRIPTION:Évfolyamok: Minta BSc 2\\, Minta BSc 4\\nTárgykód: MINTA102', egybe)
+        uid = [s for s in egybe.split('\r\n') if s.startswith('UID:')]; self.assertEqual(len(set(uid)), 2)
+        self.assertEqual(uid[0], 'UID:2030_02_01_MINTA101_PB_Minta_BSc_2_1@levelezos-orarend')
+        with open(os.path.join(self.tmp, 'ki', 'oktatoi_naptarak', 'Dr_Minta_Aladar.ics'), encoding='utf-8') as f: self.assertIn('LOCATION:online (Teams)', f.read())
+        with open(os.path.join(self.tmp, 'ki', 'OSSZEFOGLALO.txt'), encoding='utf-8-sig') as f: self.assertIn('oktatoi_naptarak', f.read())
+
     def test_neptun_lista(self):
         wb = openpyxl.load_workbook(os.path.join(self.tmp, 'ki', 'neptun_rogzites.xlsx')); ws = wb['Kurzusonként']; rows = list(ws.iter_rows(values_only=True))
         self.assertEqual(len(rows), 1 + len(self.S)); self.assertEqual(rows[0][:5], ('Tárgykód', 'Tárgynév', 'Oktató', 'Évfolyamok', 'Dátum'))

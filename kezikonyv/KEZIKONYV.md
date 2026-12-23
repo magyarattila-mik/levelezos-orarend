@@ -1,4 +1,4 @@
-<!-- kezikonyv-verzio: v0.12.0 -->
+<!-- kezikonyv-verzio: v0.13.0 -->
 # Levelezős órarend – felhasználói kézikönyv
 
 A Levelezős órarend program a Pannon Egyetem Műszaki Informatikai Kar levelező tagozatos órarendjét készíti el, ellenőrzi és teszi közzé egy Windowsos gépen, internetes szolgáltatás nélkül. Ez a kézikönyv a tanulmányi referensnek szól: a telepítéstől a félév adatainak bevitelén és az órarend igazításán át a közzétételig vezet végig, a v0.11.2 kiadás szerint.
@@ -146,10 +146,12 @@ A Tárgyak lap legfontosabb oszlopai:
 | --- | --- | --- |
 | Évfolyamok | `MI BSc 2:K; PI BSc 2:KV` | Kinek szól a tárgy; K kötelező, KV kötelezően választható. Az Évfolyamok lap neveit kell használni. |
 | Órabontás | `6+6+4ZH` | Az alkalmak hossza tanórában, sorrendben; a ZH jelöli a zárthelyit. |
-| Forma | mindegy, személyes, online | A ZH-s alkalom mindig személyes. |
+| Forma | mindegy, személyes, online, e-learning | A ZH-s alkalom mindig személyes. Az e-learning időpont nélküli tárgyat jelent. |
 | Terem | előadó, gépterem vagy egy terem neve | Speciális labort csak a név szerint kérő tárgy kap. |
 | Napigény | bármelyik, péntek, szombat | Az oktató kérése. |
 | Rögzített napok | `2027-02-19; ; 2027-04-09` | Alkalmanként, pontosvesszővel; az üres hely szabadon tervezhető. |
+
+**Időpont nélküli (e-learning) tárgy.** Írd a Forma oszlopba, hogy „e-learning”, az Órabontásba pedig az összes óraszámot (például 18). A tárgy nem kap órarendi alkalmat, de szerepel a közzétett Excel- és PDF-órarend tárgylistájában és a hallgatói HTML-órarendben. Az oktatói igényűrlapra nem kerül rá. Ha a munkafüzetben csak ilyen tárgy változott, a betöltés a kész órarendhez nem nyúl.
 
 **Szaktájékoztató.** Az Évfolyamok lapon az induló évfolyamnál írd a Szaktájékoztató oszlopba, hogy „igen” (vagy kötött formával „online”, „személyes”), a Szakfelelős oszlopba pedig a szakfelelős monogramját. A program ebből maga vesz fel egy 1 tanórás szaktájékoztatót az első hétvégére. Tavasszal csak az induló mesterszakoknál, ősszel minden induló évfolyamnál kell.
 
@@ -357,7 +359,30 @@ A két alapos gombhoz a saját gépen futó programnak futnia kell (asztali ikon
 4. Az eredmény alatt felsorolja, mi honnan hová került. Ha nem jó, egy lépésben visszavonható.
 5. Ha az órarend már közzé volt téve, folytasd a „Közzététel óta változott” nézetben az értesítőkkel.
 
+Ha egy oktató esik ki egy vagy több napra, gyorsabb az alábbi „Kiesett egy oktató” rész.
+
 A „Mennyire maradjon a mostani órarend?” választó azt szabályozza, mennyire ragaszkodik a program a mostani órarendhez. „Kiegyensúlyozott” (alapérték): csak akkor mozdít el egy órát, ha ezzel legalább három tanítási napot megtakarít. „Szabadon átrendezheti”: már egy napnyi nyereségért is mozdít. „Ragaszkodjon a mostani órarendhez”: csak azt mozdítja el, ami a korlátozások miatt nem maradhat. A mögötte álló szám (az egy áthelyezés ára: 100, 300, 1000) a Haladó részben átírható.
+
+### Kiesett egy oktató
+
+Ha egy oktató megbetegszik, elutazik, vagy mégsem ér rá egy-két napon, nem kell egyenként korlátozást felvenned és próbálgatnod: a Beállítások nézet „Kiesett egy oktató” része megoldásokat ajánl.
+
+1. Válaszd ki az oktatót.
+2. A „Legkorábbi nap, ahová óra kerülhet” választó alapból a mai napot követő első tanítási napon áll. Az ennél korábbi napok órái a helyükön maradnak, és korábbra semmi sem kerül.
+3. Jelöld be, mely napokon esik ki. A lista az oktató tanítási napjait mutatja, az aznapi órákkal.
+4. Nyomd meg a **Megoldások keresése** gombot. Néhány másodperc alatt három megoldás készül; a megnyitott órarend közben nem változik.
+5. A táblázatban hasonlítsd össze őket, a **Mi mozdul?** hivatkozás felsorolja az áthelyezéseket. Az **Ezt választom** gomb lépteti életbe a megoldást.
+6. A választás után megjelenő gombok egyenesen a hallgatói és az oktatói értesítőkhöz, illetve a Neptun-listához visznek.
+
+| Megoldás | Mit jelent |
+| --- | --- |
+| Csak a kiesett órák mozdulnak | Minden más óra a helyén marad; a kiesett órák a szabad helyekre kerülnek. Ha így nem fér el minden, a sor ezt kiírja. |
+| A lehető legkevesebb áthelyezés | Más óra is elmozdulhat, de csak akkor, ha enélkül a kiesett órának nem jut hely. |
+| Jobb beosztás, több áthelyezéssel | Néhány további óra is elmozdulhat, ha így kevesebb tanítási nap vagy rövidebb nap adódik. |
+
+A pótlásnál az oktató péntek/szombat igényét a program igyekszik betartani, de nem köti: ha a pótlás csak a másik napra fér el, azt a „Figyelmeztetés” oszlop és az Ellenőrzés nézet jelzi. A táblázat oszlopait a „Változatok egymás mellett” rész írja le.
+
+A kiválasztott megoldással együtt a kiesés eseti korlátozásként is bekerül, így a későbbi újratervezés sem tesz órát azokra a napokra. A **Visszavonás** hivatkozás a megoldást és a korlátozást is visszaveszi. Az értesítők a „Közzététel óta változott” nézet viszonyítási állapotához képest készülnek: ha közzétételkor rögzítetted a közzétett állapotot, pontosan a mostani változás szerepel bennük.
 
 ### Jobb órarend keresése
 
@@ -388,6 +413,24 @@ Az alapos futás állása a böngészőben látszik, és megszakítható; a megs
 | `orarendjavaslat.xlsx` | Évfolyamonkénti rács és összefoglaló |
 | `oktatoi_orarendek_javaslat.xlsx` | Oktatói lapok |
 | `megoldas.json`, `sol.json`, `beallitasok.json` | A futás adatai a visszakereshetőséghez |
+
+### Változatok egymás mellett
+
+Ha nem tudod előre, melyik szempont mennyit ér, készíttess több órarendet egyszerre. A „Mi a fontos?” rész alatti **változat készítése** gomb minden előbeállítással lefuttat egy gyors keresést ugyanabból a kiinduló órarendból (ha a csúszkák egyéni állásban vannak, azzal is), és a mutatókat egy táblázatban mutatja meg egymás mellett.
+
+| Oszlop | Mit mutat |
+| --- | --- |
+| Áthelyezett alkalom | Hány alkalom kerülne új helyre a mostani órarendhez képest |
+| Kemény hiba | Az Ellenőrzés nézet kemény hibáinak száma; jó változatnál 0 |
+| Figyelmeztetés | Az Ellenőrzés nézet figyelmeztetéseinek száma (például választható tárgyak ütközése, nem teljesülő napigény) |
+| Évfolyam-nap, Oktatói nap | A tanítási napok száma az évfolyamok, illetve az oktatók összesítésében |
+| Szabad hétvége | Az évfolyamok teljesen szabad hétvégéinek összege (a több a jobb) |
+| Lyukasóra, 8 tanóránál hosszabb nap | A napok tömörsége és hossza |
+| Online arány | Az online tanórák aránya |
+
+A kis számok a mostani órarendhez mért változást jelzik (zöld: javult, piros: romlott), a vastag érték a változatok közül a legjobb. A **Mi mozdul?** felsorolja egy változat áthelyezéseit, az **Ezt választom** életbe lépteti. Amíg nem választasz, a megnyitott órarend nem változik; a választás a Kézi módosítások nézetben látszik, és egy lépésben visszavonható (Ctrl+Z). Választás után másik változatra is átválthatsz.
+
+A „Mennyit változhat az órarend?” választó tervezéskor maradjon „Szabadon átrendezhető” álláson. Közzétett órarendnél válaszd a „Kevés áthelyezéssel” állást: ekkor minden áthelyezésnek ára van, és a változatok csak ott térnek el a mostanitól, ahol megéri. A változatonkénti idő másodpercben állítható; a keresések egyszerre futnak, annyi, amennyit a gép elbír. A legjobbnak látszó céllal utána érdemes a teljes optimalizálást is lefuttatni: állítsd be az előbeállítást, és indítsd el az alapos változatot.
 
 ### Amit a program mindig betart
 
@@ -442,9 +485,15 @@ A közzétételi csomag egy lépésben készül el a `kozzetetel\ÉÉÉÉ-HH-NN_
 | --- | --- |
 | `<KÉPZÉS>_<félév>.xlsx` | Képzésenként egy munkafüzet, évfolyamonként egy lap: rács, online/személyes sor, tárgylista, teremkód. Kézzel tovább szerkeszthető. |
 | `oktatok_orarendje.xlsx` | Oktatónként egy lap |
+| `oktatoi_naptarak\` | Oktatónként egy naptárfájl (`.ics`) az oktató összes órájával |
 | `neptun_rogzites.xlsx` | Kurzusonként az alkalmak (dátum, időpont, terem) a Neptunba rögzítéshez, „Rögzítve” oszloppal a kipipáláshoz, és kurzusonkénti összesítő |
 | `pdf\` | Ugyanezek PDF-ben, fekvő A4, laponként egy oldal; a kari oldalra feltölthető |
+| `hallgatoi\` | Képzésenként egy önálló HTML-órarend a hallgatóknak; telefonon is jól olvasható, a kari oldalra feltölthető |
 | `OSSZEFOGLALO.txt` | Mi készült, miből, és a figyelmeztetések: átfedés, terem nélküli óra, létszám nagyobb a teremnél |
+
+**Oktatói naptárfájl.** Az `oktatoi_naptarak` mappa fájljait e-mailben küldheted el az oktatóknak. A fájlt megnyitva az Outlook, a Google Naptár vagy a telefon naptára felveszi az oktató összes óráját: időpont, tárgy, évfolyamok, terem vagy „online (Teams)”. Egyetlen oktató fájlja a böngészőből is menthető: az Oktató nézet címsorában a **Naptárfájl** gomb a kiválasztott oktató mostani óráit menti, a kézi módosításokkal együtt. Ha az órarend később változik, küldd el újra a fájlt: a legtöbb naptár a korábban betöltött bejegyzéseket frissíti, nem kettőzi meg. Az Outlook asztali változata megnyitáskor új naptárként is felveheti; ilyenkor a régit törölni kell.
+
+**Hallgatói órarend.** A `hallgatoi` mappa fájljai dupla kattintással, internet nélkül is megnyílnak. Fent a félév választható ki, alatta négy nézet van: Alkalmak (időrendben), Naptár, Félév és Tárgyak. Minden óránál látszik a tárgy neve és kódja, az oktató, a tárgy típusa, az online vagy személyes forma és a terem. Az elmúlt alkalmak halványak, a következő kiemelt. A hallgató elrejtheti a fel nem vett tárgyakat, és a látható órákat a saját naptárába mentheti. A fájl nem frissül magától: ha az órarend változik, az újat kell feltölteni.
 
 Böngészős gomb nélkül: a szerkesztősáv vagy a Beállítások nézet **Közzétételi csomag** gombja az `orarend-kozzetetel.json` fájlba menti a mostani órarendet (maradhat a Letöltések mappában), utána a `kozzetesz.bat` ebből vagy a legutóbbi futás eredményéből dolgozik, amelyik frissebb.
 
