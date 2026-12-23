@@ -257,6 +257,10 @@ p.txt{margin:0 0 10px}
 .sub3{font-family:var(--f-ui);font-size:14px;font-weight:800;color:var(--blue);margin:16px 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:baseline} .sub3:first-child{margin-top:0} .sub3 small{font-size:12px;font-weight:700;color:var(--muted)}
 .split{border-top:1px solid var(--line);margin-top:14px;padding-top:2px}
 table.guide td,table.guide th{vertical-align:top;min-width:180px} table.guide td:first-child{background:var(--surface2)}
+.presets{display:flex;flex-wrap:wrap;gap:8px} .presets .ibtn[aria-pressed="true"]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.goals{display:grid;grid-template-columns:minmax(220px,34ch) minmax(140px,240px) auto;gap:12px 18px;align-items:center;max-width:860px}
+.goals label b{display:block} .goals .hlp{display:block} .goals input[type=range]{width:100%;accent-color:var(--blue)} .goals .lvl{font-family:var(--f-ui);font-size:12.5px;font-weight:700;color:var(--muted)} .goals .lvl.mas{color:var(--blue)}
+@media (max-width:720px){ .goals{grid-template-columns:1fr} .goals .lvl{margin-top:-8px} }
 .stepno{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;font-weight:800;margin-right:9px;vertical-align:1px}
 #main .pad .txt a[href^="#"]{color:var(--blue);font-weight:600}
 pre.rep{margin:8px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-family:var(--f-ui);font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto}
@@ -869,6 +873,7 @@ function editAct(act, d){
   if (act==='newwin'){ let w=null; try{ w=window.open(location.href.split('#')[0]+'#'+(S.view==='oktato'?'evfolyam':'oktato'), '_blank', 'popup,width=1280,height=900'); }catch(e){} if(!w) toast('Az új ablakot a böngésző nem engedte megnyitni. Nyisd meg ugyanezt az oldalt kézzel egy másik ablakban: a két ablak magától összehangolódik.', 6000); return; }
   if (act==='stopopt'){ if(optRun&&optRun.stopFn) optRun.stopFn(); return; }
   if (act==='optdefaults'){ S.opt=Object.assign({},OPTDEF); return render(true); }
+  if (act==='goalpreset'){ const p=PRESETS.find(x=>x[0]===d.id); if(!p) return; for(const g of GOALS) goalSet(g[0], p[3][g[0]]??2); save(); render(true); const b=document.querySelector(`[data-act=goalpreset][data-id="${p[0]}"]`); if(b) b.focus(); return toast('Előbeállítás: '+p[1]); }
   if (act==='saveopt') return saveFile('orarend-beallitasok.json', JSON.stringify(cfgObj(),null,1), 'application/json');
   if (act==='indrun') return indRun(d.mode);
   if (act==='muvrun'){ const m=d.mod, t=id=>(($(id)||{}).value||'').trim().slice(0,100);
@@ -962,8 +967,12 @@ document.addEventListener('pointercancel', endDrag);
 document.addEventListener('toggle', e=>{ const k=e.target.dataset&&e.target.dataset.keep; if(k){ S[k]=e.target.open; save(); } }, true);
 document.addEventListener('click', e=>{ if(justDragged){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('dragstart', e=>{ if(S.edit&&e.target.closest&&e.target.closest('.chip')) e.preventDefault(); });
+document.addEventListener('input', e=>{ const el=e.target; if(el.dataset&&el.dataset.goal){ const t=$(el.id+'-t'); if(t) t.textContent=LEVELS[+el.value][1]; } });
 document.addEventListener('change', e=>{ const el=e.target;
-  if (el.dataset&&el.dataset.opt){ const k=el.dataset.opt; S.opt[k]=el.type==='checkbox'?el.checked:Math.max(+el.min||0, Math.min(+el.max||1e9, +el.value||0)); if(el.type!=='checkbox') el.value=S.opt[k]; save(); return; }
+  if (el.dataset&&el.dataset.goal){ goalSet(el.dataset.goal, Math.max(0, Math.min(LEVELS.length-1, +el.value||0))); save(); return optRepaint(); }
+  if (el.dataset&&el.dataset.opt){ const k=el.dataset.opt; S.opt[k]=el.type==='checkbox'?el.checked:Math.max(+el.min||0, Math.min(+el.max||1e9, +el.value||0)); if(el.type!=='checkbox') el.value=S.opt[k]; save();
+    if(k==='stab'||GOALS.some(g=>g[0]===k||g[3].includes(k))) optRepaint();      // ugyanazt az értéket a csúszka (vagy a választólista) is mutatja
+    return; }
   if (el.dataset&&el.dataset.mv){ (S.mv=S.mv||{})[el.dataset.mv]=el.value.trim().slice(0,100); save(); return; }
   if (el.dataset&&el.dataset.cons){ const k=el.dataset.cons; S.cd[k]=(k==='type'||k==='who')?el.value:+el.value; if(k==='t0'&&S.cd.t1<=S.cd.t0) S.cd.t1=S.cd.t0+1; if(k==='t1'&&S.cd.t1<=S.cd.t0) S.cd.t0=S.cd.t1-1; const note=($('cons-note')||{}).value; render(true); if(note&&$('cons-note')) $('cons-note').value=note; return; }
   if (el.dataset&&el.dataset.entsel!==undefined&&DIMOF[S.view]){ S[DIMOF[S.view]]=el.value; return render(); }
@@ -990,6 +999,37 @@ const OPTSPEC = [
   ['ksat','Kötelező tárgy pénteken','Enyhe terelés: a kötelező tárgyak lehetőleg szombatra kerüljenek.'],
   ['online','Eltérés az online célaránytól','Évfolyamonként minden tanóra eltérés a célaránytól.'],
   ['pref','Oktatói napigény megsértése','Csak akkor számít, ha a napigény nem kemény feltétel.']];
+// ---- érthető paraméterezés: a súlyok számai helyett célok és fontossági fokozatok ----
+// Egy fokozat az alapérték szorzója; a csúszka és az előbeállítás ugyanazokat a súlyokat (S.opt) írja, amelyeket a Haladó táblázat mutat,
+// így a böngészős kereső és a saját gépen futó megoldó (cfgObj) változatlanul ezekkel számol.
+const LEVELS = [[0,'nem számít'],[0.5,'kevésbé fontos'],[1,'fontos (alapérték)'],[2,'nagyon fontos'],[4,'a legfontosabb']];
+const GOALS = [
+  ['day','Kevesebb tanítási nap az évfolyamoknak','Minél ritkábban kelljen bejönni vagy bejelentkezni, akár hosszabb napok árán is.',[]],
+  ['over8','Ne legyenek túl hosszú napok','Kerülje a 8, és még inkább a 10 tanóránál hosszabb napokat.',['over10']],
+  ['span','Tömör napok, kevés lyukasóra','Az évfolyam első és utolsó órája között ne legyen üresjárat.',[]],
+  ['tday','Kevesebb tanítási nap az oktatóknak','Egy oktató órái minél kevesebb napra essenek.',[]],
+  ['wkend','Több teljesen szabad hétvége','Ha egy évfolyamnak pénteken van órája, a többi is inkább arra a szombatra kerüljön.',[]],
+  ['online','Az online arány kövesse a célt','Évfolyamonként az online tanórák aránya közelítsen a célarányhoz.',[]]].filter(g=>g[0] in OPTDEF);
+const PRESETS = [
+  ['bal','Kiegyensúlyozott','Az alapértékek: elsősorban kevés tanítási nap, mérsékelten hosszú napokkal.',{}],
+  ['nap','Minél kevesebb tanítási nap','A lehető legkevesebbszer kelljen bejönni; cserébe a napok hosszabbak lehetnek.',{day:3, over8:1, span:1}],
+  ['rovid','Rövidebb napok','Egyik nap se legyen hosszú és lyukas; cserébe több tanítási nap lehet.',{day:1, over8:4, span:3}],
+  ['okt','Oktatóknak kedvezőbb','Az oktatók órái kevesebb napra tömörülnek; az évfolyamok napjainak száma kicsit nőhet.',{tday:4}],
+  ['hetv','Több szabad hétvége','A péntek és a szombat együtt mozog, hogy több hétvége maradjon teljesen szabad.',{wkend:4}]].filter(p=>Object.keys(p[3]).every(k=>k in OPTDEF));
+const STABS = [[100,'Szabadon átrendezheti'],[300,'Kiegyensúlyozott (alapérték)'],[1000,'Ragaszkodjon a mostani órarendhez']];
+const goalVal=(k,i)=>Math.round(OPTDEF[k]*LEVELS[i][0]);
+// Egy cél mostani fokozata (0–4); −1, ha a súly a Haladó táblázatban egyéni értéket kapott.
+function goalLevel(k){ const g=GOALS.find(x=>x[0]===k); return LEVELS.findIndex((l,i)=>[k,...g[3]].every(x=>+S.opt[x]===goalVal(x,i))); }
+function goalNear(k){ const i=goalLevel(k); if(i>=0) return i; let b=0; LEVELS.forEach((l,j)=>{ if(Math.abs(goalVal(k,j)-S.opt[k])<Math.abs(goalVal(k,b)-S.opt[k])) b=j; }); return b; }
+function goalSet(k,i){ const g=GOALS.find(x=>x[0]===k); for(const x of [k,...g[3]]) S.opt[x]=goalVal(x,i); }
+function presetNow(){ return PRESETS.find(p=>GOALS.every(g=>goalLevel(g[0])===(p[3][g[0]]??2))); }
+function goalsHtml(){ const pn=presetNow();
+  return `<div class="split"><h3 class="sub3">Mi a fontos? <small>a gyors és az alapos változat is ezek szerint keres</small></h3>
+    <div class="presets" role="group" aria-label="Előbeállítások">${PRESETS.map(p=>`<button class="ibtn" data-act="goalpreset" data-id="${p[0]}" aria-pressed="${pn===p}">${p[1]}</button>`).join('')}</div>
+    <p class="was" style="margin:8px 0 12px" id="preset-desc">${pn?esc(pn[2]):'Egyéni beállítás: a szempontok az alábbi fokozatokon állnak. Egy előbeállítás gombja bármikor visszaállítja őket.'}</p>
+    <div class="goals">${GOALS.map(([k,l,h])=>{ const lv=goalLevel(k), i=goalNear(k);
+      return `<label for="goal-${k}"><b>${l}</b><span class="hlp">${h}</span></label><input type="range" id="goal-${k}" data-goal="${k}" min="0" max="${LEVELS.length-1}" step="1" value="${i}" aria-valuetext="${esc(lv<0?'egyéni érték':LEVELS[i][1])}"><span class="lvl${lv===2?'':' mas'}" id="goal-${k}-t">${lv<0?`egyéni érték (${esc(S.opt[k])})`:LEVELS[i][1]}</span>`; }).join('')}</div>
+    <p class="was" style="margin:12px 0 0">Egy szempont erősítése a többi rovására megy: hogy mit hozott a változtatás, azt a futás utáni „Előtte / Utána” táblázat mutatja meg. A pontos számok a lap alján, a Haladó részben láthatók és írhatók át.</p></div>`; }
 function makeOptimizer(P){
   const S=P.sessions, n=S.length, ND=P.ND, W=P.W, NR=P.nRoom;
   const tea=new Int32Array(P.nTea*ND), coh=new Int32Array(P.nCoh*ND), room=new Int32Array(Math.max(1,NR)*ND);
@@ -1104,6 +1144,8 @@ function cfgObj(){ const o=S.opt; return {weights:{day:+o.day,span:+o.span,over8
       uj_evfolyamok:Object.fromEntries(Object.entries(D.size).filter(([c])=>!(c in SIZE0))),
       igenyek:Object.keys(E.prefs).length?D.versions.opt.map(s=>({id:s.i, base:s.newRow?null:s.isNew?REQ0.find(x=>x.row===s.row).i:+s.u, uj:!!s.isNew, sor:s.newRow?{code:s.c, name:s.n, short:s.s, cohs:s.h, typ:s.y, size:s.sz}:null, mono:s.o, teacher:tname(s.o), row:s.row, k:s.k, len:s.l, zh:!!s.z, mode:s.rm, daypref:s.p, busy:s.b, fix:s.fx, need:s.need})):null,
       allapot:D.versions.opt.map(s=>({id:s.i, d:s.d, t:s.t, m:s.m}))}; }
+// A Beállítások nézet újrarajzolása úgy, hogy a billentyűzettel éppen használt vezérlő megtartsa a fókuszt.
+function optRepaint(){ setTimeout(()=>{ if(S.view!=='beallitasok') return; const a=document.activeElement&&document.activeElement.id; render(true); const n=a&&$(a); if(n) n.focus(); }, 0); }
 function optProgress(msg){ const el=$('optprog'); if(el) el.textContent=msg; }
 function runOpt(mode){
   if(optRun) return; const P=buildProblem(mode), secs=Math.max(3,Math.min(300,+S.opt.secs||20)), before=Object.assign({},analyze('opt').M);
@@ -1286,19 +1328,20 @@ function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastR
     ${consRows?`<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Korlátozás</th><th>Hatása a javaslatra</th><th></th></tr></thead><tbody>${consRows}</tbody></table></div>`:'<p class="was" style="margin:10px 0 0">Még nincs eseti korlátozás.</p>'}
     <div class="split"><h3 class="sub3">Gyors újratervezés <small>itt, a böngészőben · néhány másodperc · visszavonható</small></h3>
     <div class="runrow"><button class="pbtn" data-act="runmin" ${run||bea?'disabled':''}>${run?'Fut…':'Gyors újratervezés indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
-      <label for="opt-stab">Egy áthelyezés ára</label><input type="number" class="nin" id="opt-stab" data-opt="stab" min="1" max="5000" value="${esc(o.stab)}">
+      <label for="opt-stab-sel">Mennyire maradjon a mostani órarend?</label><select id="opt-stab-sel" data-opt="stab">${(STABS.some(x=>x[0]===+o.stab)?STABS:[...STABS,[+o.stab,`Egyéni érték (${+o.stab})`]]).map(([v,l])=>`<option value="${v}" ${v===+o.stab?'selected':''}>${esc(l)}</option>`).join('')}</select>
       <span class="st">${hit?`${hit} alkalom sért korlátozást`:''}</span>${run&&optRun.mode==='min'?'<span id="optprog" class="st" role="status"></span>':''}</div>
-    <p class="was" style="margin:8px 0 0">Minél nagyobb az áthelyezés ára, annál inkább ragaszkodik a gép a mostani órarendhez. A 300-as alapérték három tanítási napnyi megtakarításnál kisebb nyereségért nem mozdít el órát. Az alapos változat is ezzel számol.</p>
+    <p class="was" style="margin:8px 0 0">Az alapérték mellett a program csak akkor mozdít el egy órát, ha ezzel legalább három tanítási napot megtakarít. „Szabadon átrendezheti”: már egy napnyi nyereségért is mozdít. „Ragaszkodjon”: csak azt mozdítja el, ami a korlátozások miatt nem maradhat. Az alapos változat is ezzel számol.</p>
     ${r&&r.mode==='min'?res+moves:''}</div>
     <div class="split"><h3 class="sub3">Alapos újratervezés <small>a saját gépen · percek · új órarend készül, a mostani megmarad</small></h3>
     <p class="was" style="margin:0 0 8px">Ugyanezekkel a korlátozásokkal, rögzítésekkel és kézi módosításokkal a teljes megoldó keresi meg a legkevesebb mozgatással járó órarendet.</p>
     <div data-ind="min"></div></div>
   </div></section>
   <section class="card"><h2>Optimalizálás: jobb órarend keresése</h2><div class="pad">
-    <p class="txt">Mindkét változat a mostani órarendből indul, az alábbi súlyokkal keres jobb beosztást, és a kemény feltételeket végig betartja. Akár az alkalmak nagy részét is áthelyezheti. Ami nem mozdulhat, azt előbb rögzítsd (az alkalom részletpaneljén).</p>
+    <p class="txt">Mindkét változat a mostani órarendből indul, az alább megadott szempontok szerint keres jobb beosztást, és a kemény feltételeket végig betartja. Akár az alkalmak nagy részét is áthelyezheti. Ami nem mozdulhat, azt előbb rögzítsd (az alkalom részletpaneljén).</p>
     ${bea?'<p class="txt"><span class="tag warn">Csak a javaslaton</span> Az eredeti változatban nincs forma és terem, ezért az optimalizáló csak az optimalizált javaslaton fut. Válts változatot a fejlécben.</p>':''}
     <label class="chk"><input type="checkbox" id="opt-lock" data-opt="lock" ${o.lock?'checked':''}> A kézi módosítások rögzítve maradnak (az optimalizáló nem mozdítja el őket; amit korábban ő maga helyezett át, azt igen)</label>
     <label class="chk" style="margin-top:6px"><input type="checkbox" id="opt-hardpref" data-opt="hardpref" ${o.hardpref?'checked':''}> Az oktatók péntek/szombat igénye kemény feltétel</label>
+    ${goalsHtml()}
     <div class="split"><h3 class="sub3">Gyors rendrakás <small>itt, a böngészőben · másodpercek · visszavonható</small></h3>
     <p class="was" style="margin:0 0 8px">Csak akkor változtat, ha jobbat talált. Kézi módosítások utáni rendrakásra és a súlyok kipróbálására való; néhány szabálytalanságot magától kijavít.</p>
     <div class="runrow"><button class="pbtn" data-act="runopt" ${run||bea?'disabled':''}>${run?'Fut…':'Gyors rendrakás indítása'}</button>${run?'<button class="ibtn" data-act="stopopt">Leállítás</button>':''}
@@ -1309,11 +1352,12 @@ function viewSettings(){ const o=S.opt, bea=S.ver==='bea', run=!!optRun, r=lastR
     <p class="was" style="margin:0 0 8px">A teljes megoldó módszeresen keres, a termeket is újra kiosztja, és Excel-táblákat is készít. Ha a feltételek alapjaiban változtak (új tárgyak, új igények, sok korlátozás), erre van szükség. Hosszabb időkeret általában jobb eredményt ad.</p>
     <div data-ind="full"></div></div>
   </div></section>
-  <details class="card adv" data-keep="advW" ${S.advW?'open':''}><summary><h2>Haladó: a célfüggvény súlyai</h2><span class="was">Az alapértékek a legtöbb esetben megfelelnek. Kattints a megnyitáshoz.</span></summary><div class="scroll"><table class="opt"><thead><tr><th>Szempont</th><th class="num">Súly</th><th class="num">Alapérték</th></tr></thead><tbody>
+  <details class="card adv" data-keep="advW" ${S.advW?'open':''}><summary><h2>Haladó: a célfüggvény súlyai</h2><span class="was">A fenti „Mi a fontos?” csúszkák ugyanezeket a számokat állítják. Kattints a megnyitáshoz.</span></summary><div class="scroll"><table class="opt"><thead><tr><th>Szempont</th><th class="num">Súly</th><th class="num">Alapérték</th></tr></thead><tbody>
     ${OPTSPEC.map(([k,l,h])=>num(k,l,h,0,1000)).join('')}
+    ${num('stab','Egy áthelyezés ára (újratervezésnél)','Ennyibe kerül minden elmozdított alkalom. A 300 három tanítási napnyi megtakarításnak felel meg.',1,5000)}
     <tr><td><label for="opt-target"><b>Online célarány (%)</b></label><div class="hlp">Évfolyamonként ennyi legyen az online tanórák aránya. Célérték, nem korlát.</div></td><td class="num"><input type="number" class="nin" id="opt-target" data-opt="target" min="0" max="100" value="${esc(o.target)}"></td><td class="num dflt">${OPTDEF.target}</td></tr>
   </tbody></table></div><div class="pad"><button class="ibtn" data-act="optdefaults">Alapértékek visszaállítása</button> <button class="ibtn" data-act="saveopt">Beállítások mentése fájlba</button> <button class="ibtn" data-act="savepub" title="A mostani órarend mentése a közzétételi csomaghoz (kozzetesz.bat)">Közzétételi csomag</button>
-    <p class="txt" style="margin-top:10px">A nagyobb súly fontosabb szempontot jelent. Ha például rövidebb napokat szeretnél akár több tanítási nap árán is, emeld a „8 tanóra feletti óra” súlyát, vagy csökkentsd a „Tanítási nap” súlyát.</p></div></details>
+    <p class="txt" style="margin-top:10px">A nagyobb súly fontosabb szempontot jelent. A legtöbb esetben elég a „Mi a fontos?” rész előbeállításait és csúszkáit használni; itt akkor írj át számot, ha a fokozatok közötti értékre van szükséged. Az így megadott érték a csúszkánál „egyéni érték” felirattal látszik.</p></div></details>
   <p class="was" style="margin:2px 4px">Hogyan indul a saját gépen futó megoldó, és hogyan működik az optimalizáló? A részletek a <a href="#sugo">Súgóban</a> vannak („A saját gépen futó megoldó” és „Hogyan működik az optimalizáló?”).</p>`;
 }
 
@@ -1345,7 +1389,7 @@ function viewHelp(){ const sec=(id,h,body)=>`<section class="card" id="h-${id}">
   ${sec('mukodes','Hogyan működik az optimalizáló?',`<p><b>Mit dönt el.</b> Minden alkalomhoz (egy tárgy egy oktatóval tartott, összefüggő blokkja) három dolgot választ: a napot a ${NW} hétvége ${D.dates.length} napja közül, a kezdő tanórát a napi 12 sávból, és azt, hogy online vagy személyes legyen. A személyes alkalmak termet is kapnak.</p>
     <p><b>Amit mindig betart (kemény feltételek).</b></p>
     <ul><li>Egy oktatónak és egy évfolyamnak egyszerre csak egy órája lehet.</li><li>Az oktató kizárt napjaira nem kerül óra, a rögzített napok a helyükön maradnak.</li><li>Egy évfolyam egy napja vagy teljesen online, vagy teljesen személyes. Ugyanez igaz az oktatókra: egy oktatónak sem lehet egy napon online és személyes órája is.</li><li>A zárthelyi (ZH) alkalmak mindig személyesek.</li><li>Egy nap legfeljebb 12 tanóra (8:00–18:30).</li><li>Egy tárgy alkalmai az oktató által megadott sorrendben követik egymást.</li><li>Személyes alkalomhoz kell megfelelő típusú, elég nagy, szabad terem; a speciális laborokban egyszerre egy óra lehet.</li></ul>
-    <p><b>Amit javítani próbál (célfüggvény).</b> A Beállítások nézet „Haladó: a célfüggvény súlyai” táblázatának szempontjait súlyozva összeadja, és ezt az összeget csökkenti. A legnagyobb súlya a tanítási napok számának van, ezért inkább hosszabb napokat ad, ha így kevesebbszer kell bejönni.</p>
+    <p><b>Amit javítani próbál (célfüggvény).</b> A Beállítások nézet „Mi a fontos?” részében előbeállítással vagy szempontonként öt fokozatú csúszkával adod meg, mi mennyire számít (a fokozat az alapérték szorzója: nem számít, fele, alapérték, kétszeres, négyszeres). A program a szempontokat ezekkel a súlyokkal összeadja, és ezt az összeget csökkenti; a pontos számok a „Haladó: a célfüggvény súlyai” táblázatban láthatók. A legnagyobb súlya a tanítási napok számának van, ezért inkább hosszabb napokat ad, ha így kevesebbszer kell bejönni.</p>
     <p><b>A teljes megoldó (CP-SAT)</b> a feltételeket matematikai modellként írja fel, és módszeresen bejárja a lehetőségeket: közben alsó korlátot is számol, vagyis tudja, legfeljebb mennyivel lehetne még jobb az eredmény. A termeket második lépésben osztja ki.</p>
     <p><b>A böngészős gyors változat</b> helyi keresés (szimulált hűtés): véletlenszerűen kiválaszt egy alkalmat, megkeresi neki a legjobb megengedett helyet néhány napon, és a cserét elfogadja, ha javít. Eleinte kisebb rontást is megenged, hogy ne ragadjon be, a futás végére már csak a javításokat. A legjobb talált állapotot adja vissza.</p>
     <p><b>Újratervezés.</b> Eseti korlátozásoknál a cél kiegészül egy taggal: minden elmozdított óra költség. Előbb a szabálytalanná vált órák kapnak új helyet (ha kell, más, nem rögzített órákat kiszorítva), utána a keresés igyekszik minél több órát visszatenni az eredeti helyére.</p>
