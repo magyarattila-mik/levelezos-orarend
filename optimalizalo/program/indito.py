@@ -1,10 +1,14 @@
 """Indító: megnyitja az órarendet a böngészőben, és a háttérben kiszolgálja a felület „a saját gépen” gombjait.
 
-  indito.py [minta] [--nem-nyit] [--proba]
+  indito.py [minta] [--hatterben] [--nem-nyit] [--proba]
 
 A --proba csak kipróbálja, hogy a kiszolgáló elindul és válaszol ezen a gépen (automata teszthez), majd kilép.
+A --hatterben (az orarend.bat így indítja) ablak nélküli háttérprogramként hagyja futni a kiszolgálót, az indító ablaka
+pedig rögtön bezárul. A háttérprogram a felület „A program leállítása” gombjára áll le, vagy magától, ha fél órán át
+egyetlen megnyitott órarend sem jelentkezett (futó feladat közben soha). A naplója a felhasználó saját mappájában van
+(LOCALAPPDATA, levelezos_orarend, indito_naplo.txt). Kapcsoló nélkül az ablak nyitva marad, a napló benne látszik, és az ablak bezárása állítja le.
 
-Az orarend.bat indítja. Amíg az ablaka nyitva van, a böngészős felületről egy kattintással indítható mindaz, amihez korábban
+Az orarend.bat indítja. Amíg a program fut, a böngészős felületről egy kattintással indítható mindaz, amihez korábban
 külön indítófájl kellett: a Beállítások nézetből a teljes optimalizálás és az alapos újratervezés (run.py), a Műveletek
 nézetből az igényűrlap készítése és a válaszok begyűjtése (igeny.py), a félév betöltése (felev.py, majd run.py) és a
 közzétételi csomag (kozzetesz.py). A felület a futás állását is innen kérdezi le, a végén pedig megnyitja az eredményt.
@@ -28,6 +32,7 @@ Végpontok (mind a kulccsal, az X-Orarend-Kulcs fejlécben):
   POST /megnyit       {mit: mappa | munkafuzet | kikuldes | valaszok | jelentes | eredmeny | kozzetetel | kezikonyv}
   POST /uj_munkafuzet a minta-munkafüzet másolata felev_adatok.xlsx néven, ha még nincs munkafüzet
   POST /mappa         a program mappájának megnyitása (a korábbi felületek hívják így)
+  POST /kilep         a program leállítása (futó feladat közben 409)
 """
 import collections, glob, http.server, json, os, pathlib, secrets, shutil, subprocess, sys, tempfile, threading, time, urllib.request, webbrowser
 
@@ -39,6 +44,9 @@ MAX_TEST = 20 * 1024 * 1024
 MODOK = {'teljes': 'teljes optimalizálás', 'ujraterv': 'alapos újratervezés', 'kozzetesz': 'közzétételi csomag',
          'igeny_urlap': 'igényűrlap készítése', 'igeny_begyujt': 'igények begyűjtése', 'betolt': 'félév betöltése'}
 MUNKAFUZET = os.path.join(ROOT, 'felev_adatok.xlsx'); IGENYEK = os.path.join(ROOT, 'igenyek')
+NAPLO = os.path.join(SAJAT, 'indito_naplo.txt')
+try: TETLEN = float(os.environ.get('ORAREND_TETLEN_MP') or 1800)      # háttérben: ennyi másodperc csend után áll le magától
+except ValueError: TETLEN = 1800.0
 KERDES = 5      # felev.py betolt --csak-kerdes: megerősítés kell, semmi sem változott
 
 
@@ -107,11 +115,12 @@ class Futas:
         self.zar = threading.Lock(); self.proc = None; self.kapu = kapu; self.kulcs = kulcs; self.fut = False
         self.id = 0; self.mod = None; self.perc = None; self.minta = False; self.kezdet = None; self.lepes_kezdet = None; self.lepes = None
         self.sorok = collections.deque(maxlen=400); self.veg = None; self.megszakitva = False; self.utolso_mappa = {}
+        self.hatter = False; self.utolso_keres = time.time(); self.kilep = threading.Event()
 
     def allapot(self):
         with self.zar:
             fut = self.fut
-            A = dict(program=NEV, verzio=verzio(), mappa=ROOT, fut=fut, id=self.id, mod=self.mod, perc=self.perc, minta=self.minta, lepes=self.lepes if fut else None,
+            A = dict(program=NEV, verzio=verzio(), mappa=ROOT, hatter=self.hatter, fut=fut, id=self.id, mod=self.mod, perc=self.perc, minta=self.minta, lepes=self.lepes if fut else None,
                      eltelt=round(time.time() - self.lepes_kezdet, 1) if fut else None, sorok=[s for s in list(self.sorok)[-12:]], veg=self.veg)
         A['helyzet'] = helyzet(); return A
 
@@ -233,7 +242,7 @@ class Futas:
             self.veg = dict(alap, **veg); self.proc = None; self.fut = False
         shutil.rmtree(munka, ignore_errors=True)
         print('--- ' + ('Kész.' if veg.get('ok') else 'Megszakítva.' if veg.get('megszakitva') else 'Megerősítésre vár a böngészőben.' if veg.get('kerdes') else 'Nem sikerült.')
-              + ' Az ablak maradjon nyitva, amíg az órarenddel dolgozol. ---\n', flush=True)
+              + ' ---\n', flush=True)
 
     def leallit(self):
         with self.zar:
@@ -293,6 +302,7 @@ def kezelo(F):
             if self.headers.get('Origin') not in (None, 'null'): self._valasz(403, dict(hiba='innen nem érhető el')); return False
             if (self.headers.get('Host') or '').split(':')[0] not in ('127.0.0.1', 'localhost'): self._valasz(403, dict(hiba='innen nem érhető el')); return False
             if not secrets.compare_digest(self.headers.get('X-Orarend-Kulcs') or '', F.kulcs): self._valasz(401, dict(program=NEV, hiba='kulcs')); return False
+            F.utolso_keres = time.time()      # egy megnyitott órarend jelentkezett: a háttérprogram addig nem áll le magától
             return True
 
         def do_OPTIONS(self):
@@ -321,6 +331,10 @@ def kezelo(F):
                 return self._valasz(200, F.allapot())
             if ut == '/leallit': F.leallit(); return self._valasz(200, F.allapot())
             if ut == '/mappa': return self._valasz(200, dict(ok=mappa_megnyit()))
+            if ut == '/kilep':
+                with F.zar: fut = F.fut
+                if fut: return self._valasz(409, dict(hiba='most fut egy feladat; előbb várd meg vagy szakítsd meg'))
+                self._valasz(200, dict(ok=True)); F.kilep.set(); return
             if ut == '/megnyit':
                 ok, hely = megnyit(B.get('mit') if isinstance(B.get('mit'), str) else '', F)
                 return self._valasz(200, dict(ok=ok, hely=hely))
@@ -340,8 +354,33 @@ def mar_fut():
         if os.path.normcase(J.get('mappa', '')) != os.path.normcase(ROOT): return None
         k = urllib.request.Request(f"http://127.0.0.1:{int(J['kapu'])}/allapot", headers={'X-Orarend-Kulcs': J['kulcs']})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(k, timeout=2) as r: A = json.load(r)
-        return (int(J['kapu']), J['kulcs']) if A.get('program') == NEV else None
+        return (int(J['kapu']), J['kulcs'], A) if A.get('program') == NEV else None
     except Exception: return None
+
+
+def _kuld(kapu, kulcs, ut):
+    k = urllib.request.Request(f'http://127.0.0.1:{kapu}{ut}', data=b'{}', headers={'X-Orarend-Kulcs': kulcs, 'Content-Type': 'application/json'})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(k, timeout=3) as r: return json.load(r)
+
+
+def hatterbe(html, nezet, minta):
+    """A kiszolgálót ablak nélküli, ettől a folyamattól független háttérprogramként indítja el, és megvárja, hogy válaszoljon.
+    Windowson a Python ablak nélküli változatával (pythonw.exe); ha az nincs meg, None-t ad vissza (az indító ablaka marad nyitva)."""
+    py = sys.executable; extra = {}
+    if os.name == 'nt':
+        py = os.path.join(os.path.dirname(sys.executable), 'pythonw.exe')
+        if not os.path.exists(py): return None
+        extra = dict(creationflags=0x00000008 | 0x00000200)      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: az indító ablakának bezárása nem állítja le
+    else: extra = dict(start_new_session=True)
+    try: os.remove(JELZO)
+    except OSError: pass
+    subprocess.Popen([py, os.path.abspath(__file__), '--szolgal', html, nezet] + (['minta'] if minta else []) + [a for a in sys.argv[1:] if a == '--nem-nyit'],
+                     cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **extra)
+    for _ in range(100):
+        van = mar_fut()
+        if van: return van
+        time.sleep(0.2)
+    return False
 
 
 def kiszolgalo(kulcs=None):
@@ -380,35 +419,87 @@ def main():
     except Exception as e:
         print(f'Az órarend felületét nem sikerült frissíteni ({e}); a korábbi felülettel nyílik meg.\n')
     van = mar_fut()
+    if van and van[2].get('verzio') != verzio() and not van[2].get('fut') and '--proba' not in sys.argv[1:]:
+        # Frissítés előtt indított, régebbi változatú program fut még a háttérben: leállítjuk, és a mostani indul el helyette.
+        try: _kuld(van[0], van[1], '/kilep')
+        except Exception: pass
+        for _ in range(50):
+            if not mar_fut(): break
+            time.sleep(0.2)
+        van = mar_fut()
+        if not van: print('A háttérben futó korábbi programváltozatot leállítottam, a mostani indul el.\n')
     if van:
-        print('Az indító már fut egy másik ablakban, az órarendet megnyitom a böngészőben.')
-        if not nem_nyit: webbrowser.open(lap_cime(html, *van, nezet))
+        print('A program már fut, az órarendet megnyitom a böngészőben.')
+        if not nem_nyit: webbrowser.open(lap_cime(html, van[0], van[1], nezet))
+        else: print('CIM ' + lap_cime(html, van[0], van[1], nezet), flush=True)
         return 0
-    srv, F = kiszolgalo()
     if '--proba' in sys.argv[1:]:
+        srv, F = kiszolgalo()
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         k = urllib.request.Request(f'http://127.0.0.1:{F.kapu}/allapot', headers={'X-Orarend-Kulcs': F.kulcs})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(k, timeout=5) as r: A = json.load(r)
         srv.shutdown(); print('INDITO RENDBEN' if A.get('program') == NEV and A.get('fut') is False else 'INDITO HIBA', flush=True); return 0
+    if '--hatterben' in sys.argv[1:]:
+        van = hatterbe(html, nezet, minta)
+        if van:
+            print('LEVELEZŐS ÓRAREND' + (' – MINTA-ADATOK' if minta else '') + '\nA program a háttérben fut, az órarend megnyílik a böngészőben. Ez az ablak bezárható.\n'
+                  'Leállítás: a böngészőben a Műveletek vagy a Beállítások nézet tetején „A program leállítása”.', flush=True)
+            if nem_nyit: print('CIM ' + lap_cime(html, van[0], van[1], nezet), flush=True)
+            return 0
+        if van is False:
+            print(f'A program nem indult el a háttérben. A részletek: {NAPLO}\nMost ebben az ablakban indítom el; amíg dolgozol, hagyd nyitva.\n')
+    return szolgal(html, nezet, minta, nem_nyit, hatter=False)
+
+
+def szolgal(html, nezet, minta, nem_nyit, hatter):
+    """A kiszolgáló futtatása: előtérben (az ablak bezárásáig) vagy háttérprogramként (leállításig, illetve tétlenségig)."""
+    srv, F = kiszolgalo(); F.hatter = hatter
     os.makedirs(SAJAT, exist_ok=True)
     with open(JELZO, 'w', encoding='utf-8') as f: json.dump(dict(mappa=ROOT, kapu=F.kapu, kulcs=F.kulcs, pid=os.getpid()), f)
-    print('LEVELEZŐS ÓRAREND' + (' – MINTA-ADATOK' if minta else '') + '\n' + '=' * 60)
-    print(f'Megnyitom a böngészőben: {html}\n')
-    print('Hagyd nyitva ezt az ablakot, amíg az órarenddel dolgozol:\n'
-          '  a böngészőben a Műveletek nézet gombjai (igényűrlap, begyűjtés, félév betöltése, közzétételi csomag) és a\n'
-          '  Beállítások nézet „a saját gépen” gombjai (teljes optimalizálás, alapos újratervezés) ezen az ablakon\n'
-          '  keresztül indítják a programot, és itt látszik a futás naplója is.\n'
-          'Kilépés: az ablak bezárása (vagy Ctrl+C). Az órarend ettől még megnyitva marad a böngészőben.\n', flush=True)
-    if not nem_nyit: webbrowser.open(lap_cime(html, F.kapu, F.kulcs, nezet))
-    else: print('CIM ' + lap_cime(html, F.kapu, F.kulcs, nezet), flush=True)
+    cim = lap_cime(html, F.kapu, F.kulcs, nezet)
+    if hatter: print(f'=== {time.strftime("%Y-%m-%d %H:%M:%S")}  indul ({verzio() or "ismeretlen változat"}), órarend: {html}', flush=True)
+    else:
+        print('LEVELEZŐS ÓRAREND' + (' – MINTA-ADATOK' if minta else '') + '\n' + '=' * 60)
+        print(f'Megnyitom a böngészőben: {html}\n')
+        print('Hagyd nyitva ezt az ablakot, amíg az órarenddel dolgozol:\n'
+              '  a böngészőben a Műveletek nézet gombjai (igényűrlap, begyűjtés, félév betöltése, közzétételi csomag) és a\n'
+              '  Beállítások nézet „a saját gépen” gombjai (teljes optimalizálás, alapos újratervezés) ezen az ablakon\n'
+              '  keresztül indítják a programot, és itt látszik a futás naplója is.\n'
+              'Kilépés: az ablak bezárása (vagy Ctrl+C). Az órarend ettől még megnyitva marad a böngészőben.\n', flush=True)
+    if not nem_nyit: webbrowser.open(cim)
+    elif not hatter: print('CIM ' + cim, flush=True)
+
+    def or_():      # leállítás kérésre, háttérben tétlenség után is; futó feladat közben soha
+        while True:
+            if F.kilep.wait(5): break
+            with F.zar: fut = F.fut
+            if fut: F.utolso_keres = time.time()
+            elif hatter and time.time() - F.utolso_keres > TETLEN:
+                print(f'=== {time.strftime("%Y-%m-%d %H:%M:%S")}  {TETLEN / 60:g} perce egyetlen megnyitott órarend sem jelentkezett: leállok.', flush=True); break
+        srv.shutdown()
+    threading.Thread(target=or_, daemon=True).start()
     try: srv.serve_forever()
     except KeyboardInterrupt: print('\nKilépés.')
     finally:
         F.leallit()
         try: os.remove(JELZO)
         except OSError: pass
+        if hatter: print(f'=== {time.strftime("%Y-%m-%d %H:%M:%S")}  leállt', flush=True)
     return 0
 
 
+def szolgal_fo():
+    """A háttérprogram belépési pontja (indito.py --szolgal html nézet [minta] [--nem-nyit]): nincs ablaka, ezért minden kiírás a naplóba megy."""
+    os.makedirs(SAJAT, exist_ok=True)
+    try:
+        if os.path.getsize(NAPLO) > 1024 * 1024: os.replace(NAPLO, NAPLO + '.elozo')
+    except OSError: pass
+    sys.stdout = sys.stderr = open(NAPLO, 'a', encoding='utf-8', buffering=1, errors='replace')
+    a = sys.argv[2:]
+    try: return szolgal(a[0], a[1], 'minta' in a[2:], '--nem-nyit' in a[2:] or bool(os.environ.get('ORAREND_NEM_NYIT')), hatter=True)
+    except Exception:
+        import traceback; traceback.print_exc(); return 1
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(szolgal_fo() if sys.argv[1:2] == ['--szolgal'] else main())
