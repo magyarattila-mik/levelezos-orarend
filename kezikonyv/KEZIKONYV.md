@@ -349,7 +349,7 @@ A két alapos gombhoz az `orarend.bat` fekete ablakának nyitva kell lennie. A B
 4. Az eredmény alatt felsorolja, mi honnan hová került. Ha nem jó, egy lépésben visszavonható.
 5. Ha az órarend már közzé volt téve, folytasd a „Közzététel óta változott” nézetben az értesítőkkel.
 
-Az „Egy áthelyezés ára” (alapérték 300) azt szabályozza, mennyire ragaszkodik a program a mostani órarendhez. Az alapérték három tanítási napnyi megtakarításnál kisebb nyereségért nem mozdít el órát.
+A „Mennyire maradjon a mostani órarend?” választó azt szabályozza, mennyire ragaszkodik a program a mostani órarendhez. „Kiegyensúlyozott” (alapérték): csak akkor mozdít el egy órát, ha ezzel legalább három tanítási napot megtakarít. „Szabadon átrendezheti”: már egy napnyi nyereségért is mozdít. „Ragaszkodjon a mostani órarendhez”: csak azt mozdítja el, ami a korlátozások miatt nem maradhat. A mögötte álló szám (az egy áthelyezés ára: 100, 300, 1000) a Haladó részben átírható.
 
 ### Jobb órarend keresése
 
@@ -359,6 +359,17 @@ Mindkét optimalizáló változat a mostani órarendből indul, a kemény felté
 | --- | --- | --- |
 | A kézi módosítások rögzítve maradnak | Bekapcsolva | Az optimalizáló nem mozdítja el, amit te helyeztél át; amit korábban ő maga, azt igen. |
 | Az oktatók péntek/szombat igénye kemény feltétel | Bekapcsolva | Kikapcsolva a napigény csak súlyozott szempont. |
+
+**Mi a fontos?** A két kapcsoló alatt adod meg, mire törekedjen a program. Először válassz előbeállítást, utána szükség szerint finomíts a csúszkákkal.
+
+| Előbeállítás | Mikor válaszd |
+| --- | --- |
+| Kiegyensúlyozott | Az alapértékek: elsősorban kevés tanítási nap, mérsékelten hosszú napokkal. |
+| Minél kevesebb tanítási nap | A lehető legkevesebbszer kelljen bejönni; cserébe a napok hosszabbak lehetnek. |
+| Rövidebb napok | Egyik nap se legyen hosszú és lyukas; cserébe több tanítási nap lehet. |
+| Oktatóknak kedvezőbb | Az oktatók órái kevesebb napra tömörülnek; az évfolyamok napjainak száma kicsit nőhet. |
+
+Minden szempont csúszkájának öt fokozata van: nem számít, kevésbé fontos, fontos (alapérték), nagyon fontos, a legfontosabb. A szempontok: kevesebb tanítási nap az évfolyamoknak, ne legyenek túl hosszú napok, tömör napok kevés lyukasórával, kevesebb tanítási nap az oktatóknak, az online arány kövesse a célt. Egy szempont erősítése a többi rovására megy; hogy mit hozott a változtatás, azt a futás utáni „Előtte / Utána” táblázat mutatja. A beállítást a gyors és az alapos változat egyformán használja, és újratöltés után is megmarad.
 
 Az alapos futás állása a böngészőben és a fekete ablakban is látszik, és megszakítható; a megszakított futásnak nincs részeredménye. Az időkeret percben állítható, hosszabb idő általában jobb eredményt ad. A végén az új órarend az `eredmeny\ÉÉÉÉ-HH-NN_ÓÓPP` mappába kerül:
 
@@ -382,7 +393,7 @@ Az alapos futás állása a böngészőben és a fekete ablakban is látszik, é
 
 ### A súlyok (Haladó)
 
-A „Haladó: a célfüggvény súlyai” rész alapból össze van csukva, és az alapértékek a legtöbb esetben megfelelnek. A nagyobb súly fontosabb szempontot jelent.
+A „Haladó: a célfüggvény súlyai” rész alapból össze van csukva. Ugyanazokat a számokat mutatja, amelyeket a „Mi a fontos?” előbeállításai és csúszkái állítanak: egy fokozat az alapérték szorzója (0, fele, alapérték, kétszeres, négyszeres). Itt akkor írj át számot, ha a fokozatok közötti értékre van szükséged; az ilyen érték a csúszkánál „egyéni érték” felirattal látszik. A nagyobb súly fontosabb szempontot jelent.
 
 | Szempont | Alapérték | Mit büntet |
 | --- | --- | --- |
@@ -397,7 +408,7 @@ A „Haladó: a célfüggvény súlyai” rész alapból össze van csukva, és 
 | Oktatói napigény megsértése | 150 | Csak akkor számít, ha a napigény nem kemény feltétel. |
 | Online célarány (%) | 50 | Célérték, nem korlát. |
 
-Ha rövidebb napokat szeretnél akár több tanítási nap árán is, emeld a „8 tanóra feletti óra” súlyát, vagy csökkentsd a „Tanítási nap” súlyát. Az **Alapértékek visszaállítása** gomb mindent visszatesz.
+Ha rövidebb napokat szeretnél akár több tanítási nap árán is, válaszd a „Rövidebb napok” előbeállítást. Az **Alapértékek visszaállítása** gomb mindent visszatesz.
 
 ### Indítás böngészős gomb nélkül
 
