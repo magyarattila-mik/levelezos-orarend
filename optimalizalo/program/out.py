@@ -181,5 +181,5 @@ for mono in sorted(td, key=lambda k: P['monoName'].get(k, k)):
     grid(ws, f"{ss[0]['teacher']} [{mono}]", ss, lambda s: f"{s['short']}\n{', '.join(s['cohs'])}\n" + (s['room'] if s['m'] else 'online') + (' ZH' if s['zh'] else ''))
 wb.save(OUT + '/oktatoi_orarendek_javaslat.xlsx')
 json.dump(S, open(OUT + '/megoldas.json', 'w', encoding='utf-8'), ensure_ascii=False)
-json.dump(dict(hibak=[list(map(str, e)) for e in err], evfolyam_nap=sum(x[3] for x in stat), oktatoi_nap=sum(len(v) for v in td.values()), lyukasora=sum(x[6] for x in stat),
+json.dump(dict(hibak=[list(map(str, e)) for e in err], evfolyam_nap=sum(x[3] for x in stat), evfolyam_hetvege=len({(c, s['d'] // 2) for s in S for c in s['cohs']}), oktatoi_nap=sum(len(v) for v in td.values()), lyukasora=sum(x[6] for x in stat),
                hosszu_nap=sum(x[8] for x in stat), napigeny=len(prefv), teremtullepes=len(set(roomflag))), open(OUT + '/osszegzes.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
