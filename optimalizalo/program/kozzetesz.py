@@ -1,6 +1,6 @@
 """Közzétételi csomag egy lépésben: képzésenkénti Excel, PDF és hallgatói HTML-órarend, oktatói órarend, Neptun-rögzítési lista.
 
-  kozzetesz.py [--forras fájl_vagy_mappa] [--ki mappa] [--minta] [--nem-nyit]
+  kozzetesz.py [--forras fájl_vagy_mappa] [--ki mappa] [--minta] [--nem-nyit] [--eredmeny-ide fájl]
 
 Forrás (ha nincs megadva, a legfrissebb nyer, és a program kiírja, melyiket használta):
   - a böngészőből mentett orarend-kozzetetel*.json (a kézi módosításokkal együtt; a beallitasok mappában, a csomag
@@ -489,7 +489,7 @@ def csomag(P, S, ki, B, leiras='', log=print):
 
 def main():
     ap = argparse.ArgumentParser(description='Levelezős órarend – közzétételi csomag')
-    ap.add_argument('--forras'); ap.add_argument('--ki'); ap.add_argument('--minta', action='store_true'); ap.add_argument('--nem-nyit', action='store_true')
+    ap.add_argument('--forras'); ap.add_argument('--ki'); ap.add_argument('--minta', action='store_true'); ap.add_argument('--nem-nyit', action='store_true'); ap.add_argument('--eredmeny-ide')
     a = ap.parse_args()
     try: import openpyxl  # noqa: F401
     except ImportError: sys.exit('Hiányzó Python-csomag: openpyxl. Indítsd a programot a kozzetesz.bat fájllal, az telepíti.')
@@ -509,6 +509,8 @@ def main():
     if r['pdf_hiany']: print(f"FIGYELEM: PDF nem készült, mert {r['pdf_hiany']}.")
     print(f"Figyelmeztetés: {len(r['figyelmeztetesek'])}" + (' (részletek: OSSZEFOGLALO.txt)' if r['figyelmeztetesek'] else ''))
     for w in r['figyelmeztetesek'][:12]: print('  - ' + w)
+    if a.eredmeny_ide:      # gépi összefoglaló az indítónak (indito.py): a böngészőből indított közzététel ebből tudja, mi készült
+        with open(a.eredmeny_ide, 'w', encoding='utf-8') as f: json.dump(dict(mappa=ki, **r), f, ensure_ascii=False)
     if not a.nem_nyit and not os.environ.get('ORAREND_NEM_NYIT') and hasattr(os, 'startfile'): os.startfile(ki)
 
 

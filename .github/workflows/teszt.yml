@@ -121,6 +121,24 @@ jobs:
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_frissites.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --elotte || exit /b 1
           call %GITHUB_WORKSPACE%\dist\helyi_optimalizalo\frissit.bat %GITHUB_WORKSPACE%\dist\helyi_optimalizalo.zip < NUL
           python %GITHUB_WORKSPACE%\eszkozok\ellenoriz_frissites.py %GITHUB_WORKSPACE%\dist\helyi_optimalizalo --utana %GITHUB_WORKSPACE%\dist\helyi_optimalizalo.zip || exit /b 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Műveletek nézet Windowson (a félév lépései a böngészőből, az indítón át)
+        shell: cmd
+        env:
+          # a közös tesztsegéd megnézi, megvan-e a minta-felület; ez a teszt nem azt használja (itt optimalizálás nélkül készül a csomag)
+          ORAREND_HTML: dist/helyi_optimalizalo/adatok/template.html
+        run: |
+          call npm ci || exit /b 1
+          node bongeszo\tesztek\muveletek.test.js || exit /b 1
+      - name: Háttérben futó indító Windowson (ablak nélkül, leállítás a felületről és tétlenség után)
+        shell: cmd
+        env:
+          ORAREND_HTML: dist/helyi_optimalizalo/adatok/template.html
+        run: |
+          node bongeszo\tesztek\hatter.test.js || exit /b 1
       - name: Eredmények mentése
         if: always()
         uses: actions/upload-artifact@v4

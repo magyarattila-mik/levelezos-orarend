@@ -1,7 +1,8 @@
 """Félév eleji adatbetöltés egyetlen Excel-munkafüzetből.
 
   felev.py sablon  [sessions.json] [kimenet.xlsx]   a mostani adatkészlet kiírása kitöltött munkafüzetként (minta a következő félévhez)
-  felev.py betolt  [felev_adatok.xlsx]              ellenőrzés, hiánylista, majd az adatkészlet (adatok/sessions.json) cseréje
+  felev.py betolt  [felev_adatok.xlsx] [--igen | --csak-kerdes]   ellenőrzés, hiánylista, majd az adatkészlet (adatok/sessions.json) cseréje
+                   (--igen: nem kérdez; --csak-kerdes: ha megerősítés kellene, kiírja, mi történne, és 5-ös kóddal kilép, semmit sem változtat)
                                                     kilépési kód: 0 betöltve, 1 hiba, 2 nincs változás, 3 megszakítva,
                                                     4 betöltve, és csak a szaktájékoztatók változtak (a kész órarend megmaradt)
 
@@ -294,7 +295,7 @@ def beolvas(path):
     return P, err, warn
 
 
-def betolt(path, igen=False):
+def betolt(path, igen=False, csak_kerdes=False):
     if not os.path.exists(path):
         print(f'Nem találom a munkafüzetet: {path}\nKiindulásnak másold a minta\\felev_adatok_minta.xlsx fájlt a csomag mappájába felev_adatok.xlsx néven, és írd át a saját féléved adataira.'); return 1
     print(f'Beolvasás: {path}')
@@ -346,6 +347,7 @@ def betolt(path, igen=False):
                                 'Elmozdul az is, ami az új feltételek miatt nem maradhat a helyén (a korábbi állapot az adatok\\archiv mappába kerül).\n'
                                 'A böngészőben azóta kézzel áthelyezett alkalmak csak akkor jönnek át, ha utána volt alapos újratervezés vagy teljes optimalizálás.')
             else: print('Betöltéskor a mostani adatkészlet és a hozzá tartozó órarend az adatok\\archiv mappába kerül, és új órarend készül.')
+            if csak_kerdes: return 5      # a kérdést a böngészős felület teszi fel (indito.py); eddig semmi sem változott
             if input('Folytatod? (i/n) ').strip().lower() not in ('i', 'igen', 'y'): print('Megszakítva, semmi sem változott.'); return 3
         arch = os.path.join(DATA, 'archiv', datetime.datetime.now().strftime('%Y-%m-%d_%H%M%S')); os.makedirs(arch)
         for f in ('sessions.json', 'megoldas.json', 'bea_occ.json'):
@@ -366,8 +368,8 @@ def main():
     a = sys.argv[1:]
     if a and a[0] == 'sablon': sablon(a[1] if len(a) > 1 else os.path.join(DATA, 'sessions.json'), a[2] if len(a) > 2 else os.path.join(ROOT, 'felev_adatok.xlsx'))
     elif a and a[0] == 'betolt':
-        rest = [x for x in a[1:] if x != '--igen']
-        return betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a)
+        rest = [x for x in a[1:] if x not in ('--igen', '--csak-kerdes')]
+        return betolt(rest[0] if rest else os.path.join(ROOT, 'felev_adatok.xlsx'), '--igen' in a, '--csak-kerdes' in a)
     else: return __doc__
 
 
